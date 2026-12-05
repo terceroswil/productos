@@ -58,7 +58,7 @@ const FRENO_DE_INTENTOS = process.env.INV_FRENO_INTENTOS !== '0';
 /* El vendedor entra cada día (12 h = un turno): así cada venta queda a
    nombre de quien de verdad estaba en el mostrador. El dueño entra desde
    su celular y no tiene por qué escribir la clave a cada rato. */
-const HORAS_SESION = { vendedor: 12, dueno: 30 * 24 };
+const HORAS_SESION = { vendedor: 12, encargado: 12, dueno: 30 * 24 };
 
 const db = abrir(DATOS);
 
@@ -337,6 +337,11 @@ async function api(req, res, ruta, url){
   if (POST && ruta === '/api/productos'){
     return json(res, 200, { ok: true, id: op.guardarProducto(db, yo, d) });
   }
+  if (POST && ruta === '/api/productos/eliminar'){
+    const r = op.eliminarProducto(db, yo, d);
+    publicarStockWeb();
+    return json(res, 200, r);
+  }
   if (POST && ruta === '/api/productos/importar'){
     if (yo.rol !== 'dueno') return json(res, 403, { error: 'Esto lo puede hacer solo el dueño' });
     return json(res, 200, ponerAlDiaConLaWeb(true));
@@ -412,9 +417,18 @@ async function api(req, res, ruta, url){
     return json(res, 200, op.reporte(db, yo, q));
   }
 
+  if (POST && ruta === '/api/tiendas'){
+    const r = op.crearTienda(db, yo, d);
+    console.log('  · tienda nueva: ' + r.nombre);
+    return json(res, 200, Object.assign({ ok: true, tiendas: op.listarTiendas(db) }, r));
+  }
+
   if (GET && ruta === '/api/usuarios'){
     if (yo.rol !== 'dueno') return json(res, 403, { error: 'Esto lo puede hacer solo el dueño' });
     return json(res, 200, op.listarUsuarios(db));
+  }
+  if (POST && ruta === '/api/usuarios/eliminar'){
+    return json(res, 200, op.eliminarUsuario(db, yo, d));
   }
   if (POST && ruta === '/api/usuarios'){
     const id = op.guardarUsuario(db, yo, d);

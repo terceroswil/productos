@@ -153,10 +153,27 @@
     { id: 'v-caja', label: '💰 Caja' }
   ];
 
+  /* La encargada de inventario: la mercadería de todas las tiendas, nada
+     de plata (no cobra, no tiene caja). Ver inventario/operaciones.js. */
+  const VISTAS_ENCARGADO = [
+    { id: 'v-stock', label: '📦 Stock' },
+    { id: 'v-recibir', label: '📥 Recibir' },
+    { id: 'v-movimientos', label: '📜 Movimientos' }
+  ];
+  const VISTAS_POR_ROL = { dueno: VISTAS_DUENO, encargado: VISTAS_ENCARGADO, vendedor: VISTAS_VENDEDOR };
+  const INICIAL_POR_ROL = { dueno: 'v-hoy', encargado: 'v-stock', vendedor: 'v-vender' };
+  const NOMBRE_ROL = { dueno: 'Dueño', encargado: 'Encargado de inventario', vendedor: 'Vendedor' };
+  const nombreRol = r => NOMBRE_ROL[r] || r;
+  /* El dueño y la encargada eligen la tienda arriba; el vendedor tiene la suya fija. */
+  const eligeTienda = () => estado.yo.rol === 'dueno' || estado.yo.rol === 'encargado';
+
   function construirPestanas() {
     const nav = $('pestanas');
     nav.innerHTML = '';
-    const lista = estado.yo.rol === 'dueno' ? VISTAS_DUENO : VISTAS_VENDEDOR;
+    const lista = VISTAS_POR_ROL[estado.yo.rol] || VISTAS_VENDEDOR;
+    /* la vendedora (4) y la encargada (3): en el celular entran todas a la
+       vista; antes "Caja" quedaba escondida a la derecha */
+    nav.classList.toggle('pocas', lista.length <= 4);
 
     lista.forEach((p, idx) => {
       const btn = document.createElement('button');
@@ -170,7 +187,7 @@
 
     /* Si venía de volver a entrar (se le venció la sesión), sigue en la
        pestaña donde estaba. Si no, la de siempre para su rol. */
-    const inicial = estado.yo.rol === 'dueno' ? 'v-hoy' : 'v-vender';
+    const inicial = INICIAL_POR_ROL[estado.yo.rol] || 'v-vender';
     cambiarVista(lista.some(p => p.id === estado.vistaActiva) ? estado.vistaActiva : inicial);
   }
 
@@ -279,7 +296,7 @@
   /* Lo que el sistema cree que hay en la tienda donde se está operando.
      null = no se sabe: ese producto nunca tuvo movimientos ahí. */
   function stockAca(p) {
-    if (estado.yo.rol !== 'dueno') return p.stock == null ? null : p.stock;
+    if (!eligeTienda()) return p.stock == null ? null : p.stock;
     const s = (p.stock_tiendas || {})[estado.tiendaActual];
     return s === undefined ? null : s;
   }
@@ -809,18 +826,18 @@
      - De otra tienda: es un TRASPASO hecho desde el lado que recibe. Suma
        acá y se descuenta de la tienda que la mandó, que es lo que faltaba:
        antes había que acordarse de ir a Stock a descontarla allá.
-     El menú lo ve solo el dueño: es el único que ve el stock de las otras
-     tiendas, y un traspaso mueve mercadería de una tienda que no es la de
-     quien está cobrando. */
+     El menú lo ven el dueño y la encargada: son los que ven el stock de
+     las otras tiendas, y un traspaso mueve mercadería de una tienda que no
+     es la de quien está cobrando. */
   function origenDeRecibir() {
-    if (estado.yo.rol !== 'dueno') return null;
+    if (!eligeTienda()) return null;
     const id = Number($('recibir-origen').value);
     return estado.tiendas.find(t => t.id === id && t.id !== estado.tiendaActual) || null;
   }
 
   function prepararOrigenDeRecibir() {
     const caja = $('recibir-origen-caja');
-    if (estado.yo.rol !== 'dueno') { caja.hidden = true; return; }
+    if (!eligeTienda()) { caja.hidden = true; return; }
     const sel = $('recibir-origen');
     const elegido = sel.value;
     sel.innerHTML = '<option value="">De un proveedor (compra de afuera)</option>' +
@@ -987,7 +1004,14 @@
         }
       });
 
-      resumenBox.innerHTML = `
+      /* ⚠️ A la vendedora, sin totales en plata (04/12/2026). El cierre de
+         caja es "a ciegas": cuenta la plata sin saber cuánto tendría que
+         haber (ver estadoDeCaja() en operaciones.js). Con "Efectivo cobrado
+         Bs 1.500" acá arriba, copiaba ese número y el cierre ya no servía
+         para ver si falta plata. Ve cuántas ventas hizo y cada una en la
+         lista; la suma la ve el dueño. */
+      const veTotales = estado.yo.rol === 'dueno';
+      resumenBox.innerHTML = veTotales ? `
         <div class="tarjeta">
           <div class="titulo">TOTAL COBRADO</div>
           <div class="grande pos">${bs(totalVentas)}</div>
@@ -997,6 +1021,11 @@
           <div class="titulo">EFECTIVO COBRADO</div>
           <div class="grande">${bs(efectivo)}</div>
           <div class="chico suave">Aparte, por QR: ${bs(qr)}</div>
+        </div>` : `
+        <div class="tarjeta">
+          <div class="titulo">VENTAS DE HOY</div>
+          <div class="grande pos">${ventas.length - anuladas}</div>
+          <div class="chico suave">válidas, en ${escapeHTML(estado.yo.tienda || 'su tienda')}</div>
         </div>
         ${anuladas ? `
           <div class="tarjeta">
@@ -1087,6 +1116,33 @@
     return s !== undefined && (s < 0 || (p.stock_minimo > 0 && s <= p.stock_minimo));
   }
 
+  /* En el celular el nombre del producto va en UNA línea con "…": tocar la
+     fila la abre entera (y muestra la nota o el código). Sin esto, dos
+     productos parecidos ("Reflector Solar … con Sensor" y "… sin Sensor")
+     se verían iguales. Se asigna con onclick y no addEventListener: la
+     tabla se vuelve a pintar a cada rato y así no se acumulan. */
+  function abrirAlTocar(contenedor) {
+    contenedor.onclick = e => {
+      if (e.target.closest('button, a, input, select, label')) return;
+      const tr = e.target.closest('tbody tr');
+      if (tr) tr.classList.toggle('abierto');
+    };
+  }
+
+  /* El tipo de movimiento con ícono y una palabra corta ("transferencia"
+     ocupaba media pantalla del celular). El valor guardado no cambia. */
+  const TIPO_MOV = {
+    entrada: '📥 entrada', venta: '🛒 venta', anulacion: '↩️ anulación', ajuste: '✏️ ajuste',
+    transferencia: '🚚 traspaso', inicial: '📋 inicial'
+  };
+
+  /* "Ivirgarzama" → "Ivirga.", "Entre Ríos" → "E. Ríos": cabe sobre un número en el celular */
+  function nombreCorto(nombre) {
+    const partes = String(nombre).trim().split(/\s+/);
+    if (partes.length > 1) return partes[0][0] + '. ' + partes[partes.length - 1];
+    return nombre.length > 9 ? nombre.slice(0, 6) + '.' : nombre;
+  }
+
   function renderStock() {
     const contenedor = $('stock-tabla');
     const soloProblemas = $('stock-problemas').checked;
@@ -1106,13 +1162,13 @@
     }
 
     let html = `
-      <table>
+      <table class="tabla-stock">
         <thead>
           <tr>
-            <th>Producto</th>
-            <th>Categoría</th>
-            ${estado.tiendas.map(t => `<th class="num">${escapeHTML(t.nombre)}${t.id === estado.tiendaWeb ? ' 🌐' : ''}</th>`).join('')}
-            <th class="num">TOTAL</th>
+            <th class="c-prod">Producto</th>
+            <th class="c-cat">Categoría</th>
+            ${estado.tiendas.map(t => `<th class="num c-tienda${t.id === estado.tiendaActual ? ' aca' : ''}" data-t="${escapeHTML(nombreCorto(t.nombre))}"><span class="si-ancho">${escapeHTML(t.nombre)}${t.id === estado.tiendaWeb ? ' 🌐' : ''}</span></th>`).join('')}
+            <th class="num c-tienda c-total" data-t="Total"><span class="si-ancho">TOTAL</span></th>
           </tr>
         </thead>
         <tbody>
@@ -1124,29 +1180,34 @@
 
       html += `
         <tr>
-          <td>
+          <td class="c-prod">
             <b>${escapeHTML(p.nombre)}</b>
             ${p.codigo ? `<div class="chico suave">${escapeHTML(p.codigo)}</div>` : ''}
           </td>
-          <td><span class="etiqueta">${escapeHTML(p.categoria || '-')}</span></td>
+          <td class="c-cat"><span class="etiqueta">${escapeHTML(p.categoria || '-')}</span></td>
       `;
 
+      /* data-t: el nombre corto de la tienda, que en el celular va arriba
+         de cada número (ahí la tabla pasa a ser una tarjeta por producto). */
       estado.tiendas.forEach(t => {
         const s = stocks[t.id];
+        const corto = escapeHTML(nombreCorto(t.nombre));
+        const aca = t.id === estado.tiendaActual ? ' aca' : '';
         if (s === undefined) {
-          html += '<td class="num suave" title="Nunca tuvo este producto">–</td>';
+          html += `<td class="num suave c-tienda${aca}" data-t="${corto}" title="Nunca tuvo este producto">–</td>`;
           return;
         }
         totalStock += s;
         const clase = s < 0 ? 'neg' : tieneProblema(p, s) ? 'bajo' : '';
-        html += `<td class="num ${clase}"><b>${s}</b></td>`;
+        html += `<td class="num ${clase} c-tienda${aca}" data-t="${corto}"><b>${s}</b></td>`;
       });
 
-      html += `<td class="num pos"><b>${totalStock}</b></td></tr>`;
+      html += `<td class="num pos c-tienda c-total" data-t="Total"><b>${totalStock}</b></td></tr>`;
     });
 
     html += '</tbody></table>';
     contenedor.innerHTML = html;
+    abrirAlTocar(contenedor);
   }
 
   /* Con el conteo abierto se esconde la tabla de arriba (eran dos listas
@@ -1366,7 +1427,7 @@
     }
 
     let html = `
-      <table>
+      <table class="tabla-prod">
         <thead>
           <tr>
             <th>Código</th>
@@ -1386,20 +1447,21 @@
     lista.forEach(p => {
       html += `
         <tr>
-          <td><code>${escapeHTML(p.codigo || '-')}</code></td>
-          <td><b>${escapeHTML(p.nombre)}</b>${p.catalogo_id != null ? ' <span title="Viene de la tienda web">🌐</span>' : ''}</td>
-          <td><span class="etiqueta">${escapeHTML(p.categoria || '-')}</span></td>
-          <td class="num pos"><b>${bs(p.precio)}</b></td>
-          <td class="num tachado">${p.precio_antes ? bs(p.precio_antes) : '-'}</td>
-          <td class="num suave">${p.costo ? bs(p.costo) : '-'}</td>
-          <td class="num">${p.stock_minimo || 0}</td>
-          <td>
+          <td class="c-cod ${p.codigo ? '' : 'sin-dato'}"><code>${escapeHTML(p.codigo || '-')}</code></td>
+          <td class="c-nombre"><b>${escapeHTML(p.nombre)}</b>${p.catalogo_id != null ? ' <span title="Viene de la tienda web">🌐</span>' : ''}</td>
+          <td class="c-cat"><span class="etiqueta">${escapeHTML(p.categoria || '-')}</span></td>
+          <td class="num pos c-precio"><b>${bs(p.precio)}</b></td>
+          <td class="num tachado c-antes ${p.precio_antes ? '' : 'sin-dato'}">${p.precio_antes ? bs(p.precio_antes) : '-'}</td>
+          <td class="num suave c-costo ${p.costo ? '' : 'sin-dato'}">${p.costo ? bs(p.costo) : '-'}</td>
+          <td class="num c-min">${p.stock_minimo || 0}</td>
+          <td class="c-estado">
             <span class="etiqueta ${p.activo ? 'verde' : 'roja'}">
               ${p.activo ? 'Activo' : 'Inactivo'}
             </span>
           </td>
-          <td class="der">
+          <td class="der c-acc">
             <button type="button" class="mini btn-editar-prod" data-id="${p.id}">Editar</button>
+            ${p.catalogo_id == null ? `<button type="button" class="mini peligro btn-eliminar-prod" data-id="${p.id}">Eliminar</button>` : ''}
           </td>
         </tr>
       `;
@@ -1407,6 +1469,30 @@
 
     html += '</tbody></table>';
     contenedor.innerHTML = html;
+    abrirAlTocar(contenedor);
+
+    /* Eliminar: borra si nunca se usó; si tiene ventas o movimientos, lo da
+       de baja (el historial no se puede borrar). Los de la web (🌐) no
+       tienen este botón: se borran en el panel. */
+    qsa('.btn-eliminar-prod', contenedor).forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const p = estado.productos.find(x => x.id === Number(btn.dataset.id));
+        if (!p) return;
+        const quedan = Object.entries(p.stock_tiendas || {}).filter(([, s]) => s)
+          .map(([t, s]) => s + ' en ' + ((estado.tiendas.find(x => x.id === Number(t)) || {}).nombre || 'otra tienda'));
+        const aviso = '¿Eliminar "' + p.nombre + '"?' +
+          (quedan.length ? '\n\nOjo: el sistema todavía tiene ' + quedan.join(', ') + '.' : '') +
+          '\n\nSi ya tiene ventas o movimientos no se borra: queda dado de baja y su historial se guarda.';
+        if (!confirm(aviso)) return;
+        try {
+          const r = await api('/api/productos/eliminar', 'POST', { id: p.id });
+          mostrarAviso(r.borrado ? 'Producto eliminado' : 'Tenía historial: quedó dado de baja');
+          cargarProductosAdmin();
+        } catch (err) {
+          mostrarAviso(err.message, true);
+        }
+      });
+    });
 
     qsa('.btn-editar-prod', contenedor).forEach(btn => {
       btn.addEventListener('click', () => {
@@ -1460,7 +1546,7 @@
       }
 
       let html = `
-        <table>
+        <table class="tabla-mov">
           <thead>
             <tr>
               <th>Fecha</th>
@@ -1481,22 +1567,24 @@
         else if (m.tipo === 'entrada') tagClase += ' verde';
         else if (m.tipo === 'anulacion') tagClase += ' roja';
         else if (m.tipo === 'ajuste') tagClase += ' roja';
+        else if (m.tipo === 'transferencia') tagClase += ' azul';
 
         html += `
           <tr>
-            <td class="chico suave">${fechaHora(m.fecha)}</td>
-            <td><b>${escapeHTML(m.tienda)}</b></td>
-            <td>${escapeHTML(m.producto)}</td>
-            <td class="num ${m.cantidad > 0 ? 'pos' : 'neg'}"><b>${m.cantidad > 0 ? '+' : ''}${m.cantidad}</b></td>
-            <td><span class="${tagClase}">${escapeHTML(m.tipo)}</span></td>
-            <td>${escapeHTML(m.usuario)}</td>
-            <td class="chico suave">${escapeHTML([m.venta_id ? 'Venta #' + m.venta_id : '', m.nota || ''].filter(Boolean).join(' · '))}</td>
+            <td class="chico suave c-fecha">${fechaHora(m.fecha)}</td>
+            <td class="c-tienda"><b>${escapeHTML(m.tienda)}</b></td>
+            <td class="c-prod">${escapeHTML(m.producto)}</td>
+            <td class="num ${m.cantidad > 0 ? 'pos' : 'neg'} c-cant"><b>${m.cantidad > 0 ? '+' : ''}${m.cantidad}</b></td>
+            <td class="c-tipo"><span class="${tagClase}">${escapeHTML(TIPO_MOV[m.tipo] || m.tipo)}</span></td>
+            <td class="c-usr">${escapeHTML(m.usuario)}</td>
+            <td class="chico suave c-nota">${escapeHTML([m.venta_id ? 'Venta #' + m.venta_id : '', m.nota || ''].filter(Boolean).join(' · '))}</td>
           </tr>
         `;
       });
 
       html += '</tbody></table>';
       contenedor.innerHTML = html;
+      abrirAlTocar(contenedor);
     } catch (e) {
       contenedor.innerHTML = `<div class="vacio error">${escapeHTML(e.message)}</div>`;
     }
@@ -1504,6 +1592,7 @@
 
   // ─────────────────────────── 8. Vista Usuarios (Dueño) ───────────────────────────
   async function cargarUsuarios() {
+    $('usr-tiendas').textContent = 'Tiendas: ' + estado.tiendas.map(t => t.nombre).join(' · ');
     const contenedor = $('usr-tabla');
     contenedor.innerHTML = '<div class="vacio">Cargando usuarios...</div>';
 
@@ -1529,14 +1618,15 @@
           <tr>
             <td>
               <code>${escapeHTML(u.usuario)}</code>
-              <div class="chico suave solo-movil">${escapeHTML(u.nombre)} · ${u.rol === 'dueno' ? 'Dueño' : 'Vendedor'}</div>
+              <div class="chico suave solo-movil">${escapeHTML(u.nombre)} · ${nombreRol(u.rol)}</div>
             </td>
             <td class="no-movil"><b>${escapeHTML(u.nombre)}</b></td>
-            <td class="no-movil"><span class="etiqueta ${u.rol === 'dueno' ? 'ambar' : ''}">${u.rol === 'dueno' ? 'Dueño' : 'Vendedor'}</span></td>
-            <td>${u.rol === 'dueno' ? '<i>Todas</i>' : escapeHTML(u.tienda || '-')}</td>
+            <td class="no-movil"><span class="etiqueta ${u.rol === 'dueno' ? 'ambar' : u.rol === 'encargado' ? 'azul' : ''}">${nombreRol(u.rol)}</span></td>
+            <td>${u.rol === 'vendedor' ? escapeHTML(u.tienda || '-') : '<i>Todas</i>'}</td>
             <td><span class="etiqueta ${u.activo ? 'verde' : 'roja'}">${u.activo ? 'Activo' : 'Inactivo'}</span></td>
             <td class="der">
               <button type="button" class="mini btn-editar-usr" data-id="${u.id}">Editar</button>
+              ${u.id === estado.yo.id ? '' : `<button type="button" class="mini peligro btn-eliminar-usr" data-id="${u.id}">Eliminar</button>`}
             </td>
           </tr>
         `;
@@ -1544,6 +1634,25 @@
 
       html += '</tbody></table>';
       contenedor.innerHTML = html;
+
+      /* Eliminar: borra la cuenta si nunca trabajó; si ya vendió o cerró
+         caja la da de baja (sus ventas siguen a su nombre). */
+      qsa('.btn-eliminar-usr', contenedor).forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const u = usuarios.find(x => x.id === Number(btn.dataset.id));
+          if (!u) return;
+          if (!confirm('¿Eliminar a "' + u.nombre + '" (' + u.usuario + ')?\n\n' +
+                       'Si ya vendió, recibió o cerró caja, no se borra: queda dado de baja, no puede entrar más, ' +
+                       'y sus ventas siguen a su nombre.')) return;
+          try {
+            const r = await api('/api/usuarios/eliminar', 'POST', { id: u.id });
+            mostrarAviso(r.borrado ? 'Usuario eliminado' : 'Ya había trabajado: quedó dado de baja y no puede entrar');
+            cargarUsuarios();
+          } catch (err) {
+            mostrarAviso(err.message, true);
+          }
+        });
+      });
 
       qsa('.btn-editar-usr', contenedor).forEach(btn => {
         btn.addEventListener('click', () => {
@@ -1576,7 +1685,7 @@
     ).join('');
 
     // Mostrar/ocultar selector de tienda según rol
-    $('u-tienda-caja').hidden = $('u-rol').value === 'dueno';
+    $('u-tienda-caja').hidden = $('u-rol').value !== 'vendedor';
 
     $('dlg-usuario').showModal();
     setTimeout(() => $('u-nombre').focus(), 100);
@@ -2032,13 +2141,13 @@
     $('app').hidden = false;
 
     $('quien-nombre').textContent = estado.yo.nombre;
-    $('quien-rol').textContent = estado.yo.rol === 'dueno' ? 'Dueño' : 'Vendedor';
+    $('quien-rol').textContent = nombreRol(estado.yo.rol);
 
     // Selector de tienda en cabecera
     const selTienda = $('sel-tienda');
     const tiendaFija = $('tienda-fija');
 
-    if (estado.yo.rol === 'dueno') {
+    if (eligeTienda()) {
       selTienda.hidden = false;
       tiendaFija.hidden = true;
       selTienda.innerHTML = estado.tiendas.map(t =>
@@ -2079,7 +2188,16 @@
     construirPestanas();
   }
 
-  // Cambio de tienda (solo lo ve el dueño)
+  /* El alto del encabezado (fijo arriba) como variable de CSS: la fila con
+     los nombres de las tiendas en Stock se queda pegada justo debajo. Cambia
+     con el ancho (las pestañas pueden ocupar uno o dos renglones). */
+  const cabecera = document.querySelector('#app > header');
+  if (cabecera && window.ResizeObserver) {
+    new ResizeObserver(() => document.documentElement.style.setProperty('--cab', cabecera.offsetHeight + 'px'))
+      .observe(cabecera);
+  }
+
+  // Cambio de tienda (el dueño y la encargada)
   $('sel-tienda').addEventListener('change', () => {
     const sel = $('sel-tienda');
     if (estado.conteoModo && hayConteoEscrito() &&
@@ -2443,8 +2561,24 @@
 
   // 11. Usuarios
   $('usr-nuevo').addEventListener('click', () => abrirDialogoUsuario(null));
+
+  /* Un pueblo más. No se borra después (sus ventas y movimientos la
+     nombran), así que se confirma antes. */
+  $('usr-tienda-nueva').addEventListener('click', async () => {
+    const nombre = (prompt('Nombre de la tienda nueva (el pueblo):') || '').trim();
+    if (!nombre) return;
+    if (!confirm('¿Crear la tienda "' + nombre + '"?\n\nArranca sin mercadería: después se carga con Recibir o con un conteo.')) return;
+    try {
+      const r = await api('/api/tiendas', 'POST', { nombre });
+      estado.tiendas = r.tiendas;
+      mostrarAviso('Tienda "' + r.nombre + '" creada');
+      mostrarApp();
+    } catch (err) {
+      mostrarAviso(err.message, true);
+    }
+  });
   $('u-rol').addEventListener('change', () => {
-    $('u-tienda-caja').hidden = $('u-rol').value === 'dueno';
+    $('u-tienda-caja').hidden = $('u-rol').value !== 'vendedor';
   });
 
   $('form-usuario').addEventListener('submit', async e => {

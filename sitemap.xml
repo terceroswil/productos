@@ -52,14 +52,4 @@
       <image:title>Idrolavadora portatil</image:title>
     </image:image>
   </url>
-  <url>
-    <loc>https://loscaseritos.com/?p=16</loc>
-    <lastmod>2026-10-14</lastmod>
-    <changefreq>weekly</changefreq>
-    <priority>0.8</priority>
-    <image:image>
-      <image:loc>https://loscaseritos.com/img/p5.jpg</image:loc>
-      <image:title>Cafetera italiana 6 tazas</image:title>
-    </image:image>
-  </url>
 </urlset>

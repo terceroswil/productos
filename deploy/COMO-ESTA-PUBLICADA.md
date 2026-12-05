@@ -1,5 +1,11 @@
 # 🧺 Cómo está publicada Los Caseritos
 
+> ⚠️ **DESACTUALIZADO desde el 15/10/2026.** loscaseritos.com ya NO sale de la PC por el
+> túnel: corre en Cloudflare (Worker + Durable Object). Ver **`cloudflare/LEEME.md`**.
+> Esto queda como referencia para volver a la PC (y el túnel sigue publicando
+> motoivir.com y automototropico.com).
+
+
 Esto describe el montaje **real**, el que está funcionando. Si algún día algo
 se rompe, empezá por acá.
 

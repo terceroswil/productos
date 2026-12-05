@@ -513,6 +513,43 @@ Detalle completo en **`deploy/COMO-ESTA-PUBLICADA.md`**. El resumen:
   **desacoplados**: la tienda no vive más dentro de MOTO-IVIR.
 - Para mudarla a un VPS algún día: `deploy/DESPLIEGUE.md`.
 
+## Versión Cloudflare: `cloudflare/` (15/10/2026)
+⚠️ **DESDE EL 15/10/2026 LA TIENDA DE VERDAD ES LA DE CLOUDFLARE.**
+`https://loscaseritos.com` es un Custom Domain del Worker `loscaseritos` (cuenta
+Cloudflare del dueño). La ruta se borró del túnel `moto-ivir`, que sigue con
+`motoivir.com` → :3000 y `automototropico.com` → :3002. La dirección `workers.dev`
+quedó apagada. Los datos de verdad (catálogo, fotos, inventario) están en el
+Durable Object, NO en `productos.json` ni en `data/` de esta carpeta: esos archivos
+quedaron como la foto del 15/10. **No abrir `INICIAR.bat`**: lo que se cargue en la
+PC no llega a la nube. Para traer los datos a la PC: `cloudflare/BAJAR-RESPALDO.bat`.
+Cambios de código → `cloudflare/PUBLICAR.bat`. Todo en **`cloudflare/LEEME.md`**.
+
+- Worker (`cloudflare/src/worker.js`, la lista blanca) + **un Durable Object con
+  SQLite** (`cloudflare/src/tienda.js`) que guarda catálogo, fotos, eventos e
+  inventario. No D1: el DO tiene SQLite **sincrónico** y transacciones, así
+  `inventario/operaciones.js` corre **sin cambios** a través de
+  `cloudflare/src/base.js` (misma forma que `node:sqlite`).
+- ⚠️ **La capa HTTP está copiada** en `tienda.js` (la de la PC escribe archivos).
+  Ruta nueva en `serve.js` o `inventario/servidor.js` → agregarla también allá.
+  Archivo público nuevo → `cloudflare/herramientas/preparar.cjs` + lista blanca de
+  `worker.js`.
+- Para que el mismo código cargue en Cloudflare se tocó, sin cambiar nada en la PC:
+  `inventario/db.js` (pide `node:sqlite` recién en `abrir()`, `enTransaccion` usa
+  `db.transaccion` si existe, exporta `ESQUEMA`/`migrar`, `PRAGMA user_version`
+  tolerante porque allá da "not authorized"), `operaciones.js` (`HASH_DE_RELLENO`
+  perezoso: en Cloudflare no se puede generar azar al cargar un módulo;
+  `sincronizarCatalogo` acepta el catálogo ya leído) y `src/seguridad.js` (sin
+  `setInterval` en Cloudflare).
+- Pruebas: `node inventario/prueba.js` (62) **y** `cloudflare/PROBAR.bat` (19, levanta
+  `wrangler dev` con datos de mentira). Correr las dos después de tocar
+  `inventario/`, `src/seguridad.js` o `cloudflare/src/`.
+- La verificación de clave (scrypt N=16384) corre en el **Durable Object**: medido en
+  Cloudflare, un login con usuario inexistente (dos scrypt) gastó 79 ms de CPU con
+  outcome `ok`; el Worker, 1 ms. El tope de 10 ms del plan gratis no lo cortó. Si
+  algún día aparece **Error 1102** al entrar, es eso: Workers Paid o bajar el hash.
+- `wrangler tail loscaseritos --format json` muestra `cpuTime` por pedido, del Worker
+  y del Durable Object por separado.
+
 ## Repaso a fondo del 24/08/2026 (98 pruebas)
 Se probó API, seguridad, panel y tienda de punta a punta. Lo que apareció:
 
@@ -571,14 +608,14 @@ Se probó API, seguridad, panel y tienda de punta a punta. Lo que apareció:
   pestaña "Qué buscan". Conviene filtrarlos por fecha al terminar.
 
 ## Inventario y stock (12/10/2026)
-Hay un **sistema de inventario y ventas** para las tres tiendas (Ivirgarzama,
-Chimoré, Entre Ríos). Vive en **`inventario/`** y se abre en
+Hay un **sistema de inventario y ventas** para las cuatro tiendas (Ivirgarzama,
+Chimoré, Entre Ríos y Shinahota, que entró el 02/12/2026). Vive en **`inventario/`** y se abre en
 **`https://loscaseritos.com/inventario`**: `serve.js` hace `require` de
 `inventario/servidor.js` y le pasa todo lo que llega a `/inventario/`. Mismo
 programa, mismo puerto (3001), mismo túnel. Comparte con la tienda el `.env`,
 `src/config.js`, `src/seguridad.js` y `data/`; su base es
 `data/inventario/inventario.db`. Documentación: `inventario/LEEME.md`. Pruebas:
-`node inventario/prueba.js` (55, con base y catálogo temporales, lo levanta
+`node inventario/prueba.js` (62, con base y catálogo temporales, lo levanta
 suelto en el 3999).
 
 - **Lo decidió el dueño el 12/10/2026**: las otras tiendas tienen que entrar
@@ -604,6 +641,39 @@ suelto en el 3999).
 - El freno de intentos de clave del inventario está **prendido** (estuvo
   apagado del 12 al 13/10/2026 con `INV_FRENO_INTENTOS=0`; no volver a
   apagarlo: para una clave olvidada está `CAMBIAR-CLAVES.bat`).
+- **Encargado de inventario (02/12/2026)**: tercer tipo de usuario, entre el
+  dueño y la vendedora. Recibe, cuenta, pasa mercadería y ve el historial en
+  TODAS las tiendas (elige la tienda arriba, como el dueño). **No cobra, no tiene
+  caja, no anota gastos** y no ve costos, ganancias, precios ni usuarios: es la
+  separación de tareas — si falta plata no pasó por ella, si falta mercadería
+  responde ella. Las reglas: `manejaStock()` y `manejaPlata()` en
+  `operaciones.js`. ⚠️ Los chequeos de rol van por **lista de permitidos**
+  (`rol === 'dueno'`, `rol !== 'dueno'`), nunca `rol === 'vendedor'`: con un
+  tercer rol, "no es vendedor" pasaba a significar "es dueño".
+- ⚠️ **Agregar el rol obligó a rehacer la tabla `usuarios`** (`rehacerUsuarios()`
+  en `db.js`): el `CHECK (rol IN ...)` vive dentro de la tabla y SQLite no deja
+  cambiarlo. Las otras tablas apuntan a `usuarios` y Cloudflare no deja apagar
+  las claves foráneas: va con `PRAGMA defer_foreign_keys`, copiando las filas
+  con el MISMO número (si no, la cuenta de huérfanos no vuelve a cero y no
+  confirma). Probado en la nube local con
+  `node cloudflare/herramientas/prueba-migracion.cjs` (base vieja → código nuevo).
+  Corre sola al arrancar si la tabla no dice `'encargado'`.
+- ⚠️ **La vendedora no ve totales en plata en "Ventas de hoy"** (04/12/2026):
+  solo cuántas ventas y la lista. Con "Efectivo cobrado Bs 1.500" arriba
+  copiaba ese número en el cierre "a ciegas" y el cierre no servía. `veTotales`
+  en `app.js`. El dueño ve todo igual.
+- **Prueba final de punta a punta**: `node cloudflare/herramientas/prueba-final.cjs`
+  (26): un día de trabajo del dueño, la encargada y dos vendedoras sobre la
+  versión Cloudflare local, con lo que cada uno NO puede hacer. `--quedar` la
+  deja prendida en el 8795 para mirar las pantallas.
+- **En el celular (≤560px) Stock, Movimientos y Productos son tarjetas**: el
+  nombre en una línea con "…" (tocar la fila la abre: `abrirAlTocar()`), las
+  tiendas una sola vez arriba y fijas (`--cab` = alto del encabezado, lo mide un
+  ResizeObserver). En Vender el nombre va en 2 líneas: ahí no se ahorra lugar.
+- **Tiendas**: `TIENDAS_INICIALES` en `db.js`; `asegurarTiendas()` agrega las
+  que falten por nombre (así entró Shinahota como #4 sin mover las otras). El
+  dueño también crea tiendas desde Usuarios → "+ Nueva tienda"
+  (`POST /api/tiendas`, `crearTienda()`). No se borran.
 - **Cierre de caja y reportes** (pestañas Caja y Reportes): el cierre es POR
   PERSONA, no por tienda, porque hay turnos; a la vendedora no se le manda
   cuánto efectivo tendría que haber. Detalle en `inventario/LEEME.md`.
@@ -661,7 +731,9 @@ del panel y cargar los suyos.
   no se tocan solos: el 13/10 se dieron de baja a mano los 9 de muestra que
   nunca tuvieron movimientos. Quedaron activos y sueltos, con stock de pruebas:
   platos, Sartén, Juego de ollas y Zimba.
-- Pruebas: `node inventario/prueba.js` (56).
+- **Botón Eliminar** en Productos del inventario (`eliminarProducto()`): sin historial borra, con historial da de baja. No existe para los 🌐. **El 14/10/2026 se dejó todo en limpio**, a pedido: catálogo e inventario con un solo producto (la Hidrolavadora, web #15 / inventario #16) y sin ventas, movimientos ni cierres de prueba. Respaldo de antes: `data/inventario/respaldos/antes-de-limpiar-*.db` y `data/respaldos/productos-antes-de-limpiar-*.json`; las 25 fotos sin uso están en `data/respaldos/borrada-*`. Para borrar el historial hubo que sacar los disparadores un momento dentro de la transacción y volver a ponerlos tal cual.
+- **Botón Eliminar en Usuarios** (`eliminarUsuario()`): mismo criterio. Sin historial borra; con historial da de baja y corta sesiones. No aparece en la fila propia.
+- Pruebas: `node inventario/prueba.js` (62).
 
 ## Revisión del 13/10/2026: lo que se encontró y se arregló
 - ⚠️ **Una cookie mal armada apagaba todo el programa.** `leerCookies()` hace
@@ -695,9 +767,7 @@ del panel y cargar los suyos.
   entre tiendas. 55 pruebas.
 
 ## Pendientes
-- **Los 26 productos del catálogo son de muestra.** El comerciante los va a borrar y
-  cargar los suyos, así que no hay que preocuparse por los textos de relleno, el
-  campo `marca` vacío ni el cupón `TROPI10` (resto del nombre viejo).
+- **El catálogo ya es el del comerciante** (14/10/2026): los de muestra se borraron. Quedan restos del nombre viejo: el cupón `TROPI10`, y dirección y horario por confirmar.
 - Iconos PWA en PNG (192/512); hoy son SVG.
 - Fotos a WebP.
 - Registrar el nombre en Facebook / TikTok / Instagram para que coincida con la web.

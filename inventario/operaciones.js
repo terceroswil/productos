@@ -112,27 +112,59 @@ function tiendaValida(db, id){
   return n;
 }
 
-/* El vendedor opera SIEMPRE en su tienda, diga lo que diga el pedido.
-   El dueño elige en cuál. */
+/* El dueño y la encargada eligen en qué tienda operan. El vendedor opera
+   SIEMPRE en la suya, diga lo que diga el pedido (y cualquier tipo de
+   usuario que no sea uno de esos dos, también: lo que no está permitido
+   expresamente, queda cerrado). */
 function tiendaDe(db, actor, pedida){
-  if (actor.rol === 'vendedor'){
-    if (pedida != null && pedida !== '' && Number(pedida) !== actor.tienda_id){
-      falla('Solo se puede operar en la tienda asignada', 403);
-    }
-    return actor.tienda_id;
+  if (actor.rol === 'dueno' || actor.rol === 'encargado') return tiendaValida(db, pedida);
+  if (pedida != null && pedida !== '' && Number(pedida) !== actor.tienda_id){
+    falla('Solo se puede operar en la tienda asignada', 403);
   }
-  return tiendaValida(db, pedida);
+  return actor.tienda_id;
+}
+
+/* Una tienda nueva (un pueblo más). Solo el dueño. Los números de las que
+   ya están no cambian. */
+function crearTienda(db, actor, d){
+  soloDueno(actor);
+  const nombre = texto(d.nombre, 40, 'el nombre de la tienda', true);
+  if (nombre.length < 3) falla('El nombre de la tienda es muy corto');
+  const igual = x => String(x).normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase();
+  const ya = db.prepare('SELECT id, nombre, activa FROM tiendas').all().find(t => igual(t.nombre) === igual(nombre));
+  if (ya) falla('Ya hay una tienda que se llama "' + ya.nombre + '"', 409);
+  const r = db.prepare('INSERT INTO tiendas(nombre) VALUES (?)').run(nombre);
+  return { id: Number(r.lastInsertRowid), nombre };
 }
 
 function soloDueno(actor){
   if (!actor || actor.rol !== 'dueno') falla('Esto lo puede hacer solo el dueño', 403);
 }
 
+/* Contar, corregir, pasar entre tiendas y ver el historial: el dueño y la
+   encargada de inventario. */
+function manejaStock(actor){
+  if (!actor || (actor.rol !== 'dueno' && actor.rol !== 'encargado')){
+    falla('Esto lo puede hacer el dueño o la encargada de inventario', 403);
+  }
+}
+
+/* ⚠️ La encargada maneja mercadería, no plata. No cobra, no anota gastos y
+   no tiene caja: así, si falta plata, se sabe que no pasó por ella, y si
+   falta mercadería, la que responde es ella. Es la separación de tareas de
+   cualquier negocio con más de una persona. */
+function manejaPlata(actor){
+  if (!actor || actor.rol === 'encargado') falla('La encargada de inventario no cobra ni maneja caja', 403);
+}
+
 /* ─────────────────────────── usuarios y sesiones ─────────────────────────── */
 
 /* Si el usuario no existe igual se calcula un scrypt contra este hash de
    mentira: así la respuesta tarda lo mismo y no delata qué usuarios existen. */
-const HASH_DE_RELLENO = seg.hashClave('relleno-' + Date.now());
+/* Se arma la primera vez que hace falta y no al cargar el archivo: en
+   Cloudflare no se puede generar nada al azar fuera de un pedido. */
+let hashDeRelleno = null;
+const HASH_DE_RELLENO = () => hashDeRelleno || (hashDeRelleno = seg.hashClave('relleno-' + Date.now()));
 
 function contarUsuarios(db){
   return db.prepare('SELECT COUNT(*) AS n FROM usuarios').get().n;
@@ -155,7 +187,7 @@ function configurarDueno(db, d){
 function verificarLogin(db, usuario, clave){
   const u = db.prepare('SELECT * FROM usuarios WHERE usuario = ? AND activo = 1')
               .get(String(usuario ?? '').trim());
-  if (!u){ seg.verificarClave(String(clave ?? ''), HASH_DE_RELLENO); return null; }
+  if (!u){ seg.verificarClave(String(clave ?? ''), HASH_DE_RELLENO()); return null; }
   return seg.verificarClave(String(clave ?? ''), u.clave_hash) ? u : null;
 }
 
@@ -194,7 +226,7 @@ function guardarUsuario(db, actor, d){
   soloDueno(actor);
   try {
     return enTransaccion(db, () => {
-      const rol = d.rol === 'dueno' || d.rol === 'vendedor' ? d.rol : falla('El rol no es válido');
+      const rol = ['dueno', 'encargado', 'vendedor'].includes(d.rol) ? d.rol : falla('El rol no es válido');
       const tiendaId = rol === 'vendedor' ? tiendaValida(db, d.tienda_id) : null;
       const nombre = texto(d.nombre, 60, 'el nombre', true);
 
@@ -232,6 +264,40 @@ function guardarUsuario(db, actor, d){
   } catch (e) { throw traducirError(e); }
 }
 
+/* El botón "Eliminar" de la lista de usuarios. Es como se hace en
+   cualquier sistema de caja:
+   - Si la persona nunca cobró, recibió, contó ni cerró caja, se borra.
+     Es una cuenta creada por error o para probar.
+   - Si ya trabajó, NO se borra: sus ventas, movimientos y cierres tienen
+     que seguir diciendo quién los hizo (si no, un faltante de plata queda
+     sin dueño). Se da de baja: no puede entrar más y se le cortan las
+     sesiones abiertas en el momento.
+   - Nadie se elimina a sí mismo, y siempre queda un dueño activo. */
+function eliminarUsuario(db, actor, d){
+  soloDueno(actor);
+  const id = entero(d.id, 1, 1e9, 'El usuario');
+  if (id === actor.id) falla('No puede eliminar su propia cuenta');
+  return enTransaccion(db, () => {
+    const u = db.prepare('SELECT * FROM usuarios WHERE id = ?').get(id);
+    if (!u) falla('Ese usuario no existe', 404);
+    if (u.rol === 'dueno' && u.activo === 1){
+      const otros = db.prepare("SELECT COUNT(*) AS n FROM usuarios WHERE rol = 'dueno' AND activo = 1 AND id <> ?").get(id).n;
+      if (!otros) falla('Tiene que quedar al menos un dueño activo');
+    }
+    const usos = db.prepare(`SELECT
+        (SELECT COUNT(*) FROM ventas WHERE usuario_id = ? OR anulada_por = ?) +
+        (SELECT COUNT(*) FROM movimientos WHERE usuario_id = ?) +
+        (SELECT COUNT(*) FROM cierres WHERE usuario_id = ? OR cerrado_por = ?) +
+        (SELECT COUNT(*) FROM gastos WHERE usuario_id = ?) AS n`).get(id, id, id, id, id, id).n;
+    if (!usos){
+      db.prepare('DELETE FROM usuarios WHERE id = ?').run(id);
+      return { borrado: true, usuario: u.usuario };
+    }
+    db.prepare('UPDATE usuarios SET activo = 0, version_sesion = version_sesion + 1 WHERE id = ?').run(id);
+    return { borrado: false, dadoDeBaja: true, usuario: u.usuario };
+  });
+}
+
 /* Cualquiera puede cambiarse SU clave, sabiendo la actual. Antes solo el
    dueño podía cambiarlas: una vendedora que sospechaba que le habían visto
    la clave tenía que pedírselo a él. Corta sus otras sesiones abiertas. */
@@ -265,9 +331,11 @@ function stockDe(db, tiendaId, productoId){
 }
 
 /* El vendedor ve el stock de SU tienda y nunca el costo (la ganancia es
-   cosa del dueño). El dueño ve todo. */
+   cosa del dueño). La encargada ve el stock de todas, sin el costo. El
+   dueño ve todo. */
 function listarProductos(db, actor, { inactivos = false } = {}){
   const esDueno = actor.rol === 'dueno';
+  const veTodas = esDueno || actor.rol === 'encargado';
   const prods = db.prepare(`SELECT * FROM productos ${inactivos && esDueno ? '' : 'WHERE activo = 1'}
                             ORDER BY nombre COLLATE NOCASE`).all();
   const mapa = mapaDeStock(db);
@@ -278,8 +346,8 @@ function listarProductos(db, actor, { inactivos = false } = {}){
       precio: p.precio, precio_antes: p.precio_antes, stock_minimo: p.stock_minimo,
       activo: p.activo, variantes: variantesDe(p)
     };
-    if (esDueno){
-      fila.costo = p.costo;
+    if (esDueno) fila.costo = p.costo;
+    if (veTodas){
       fila.catalogo_id = p.catalogo_id;
       fila.stock_tiendas = porTienda;
       fila.stock_total = Object.values(porTienda).reduce((a, b) => a + b, 0);
@@ -346,6 +414,34 @@ function guardarProducto(db, actor, d){
   } catch (e) { throw traducirError(e); }
 }
 
+/* El botón "Eliminar" de la lista de productos.
+   - Sin ninguna venta ni movimiento: se borra de verdad. Es lo que se cargó
+     por error o para probar, y no deja nada que explicar.
+   - Con historial: NO se puede borrar —las ventas y los movimientos lo
+     nombran, y la base no los deja borrar (son el registro de la plata)—,
+     así que se da de baja: deja de salir para vender y en las listas.
+   - Un producto de la tienda web no se elimina acá: se borra en el panel,
+     y si no le queda mercadería se da de baja solo (sincronizarCatalogo).
+     Dado de baja acá, seguiría vendiéndose en la web y no en el mostrador. */
+function eliminarProducto(db, actor, d){
+  soloDueno(actor);
+  const p = db.prepare('SELECT * FROM productos WHERE id = ?').get(entero(d.id, 1, 1e9, 'El producto'));
+  if (!p) falla('Ese producto no existe', 404);
+  if (p.catalogo_id != null){
+    falla('"' + p.nombre + '" está en la tienda web: se borra en el panel de la web. Acá se da de baja solo si no le queda mercadería.');
+  }
+  return enTransaccion(db, () => {
+    const usos = db.prepare(`SELECT (SELECT COUNT(*) FROM movimientos WHERE producto_id = ?) +
+                                    (SELECT COUNT(*) FROM venta_items WHERE producto_id = ?) AS n`).get(p.id, p.id).n;
+    if (!usos){
+      db.prepare('DELETE FROM productos WHERE id = ?').run(p.id);
+      return { borrado: true, nombre: p.nombre };
+    }
+    db.prepare('UPDATE productos SET activo = 0 WHERE id = ?').run(p.id);
+    return { borrado: false, dadoDeBaja: true, nombre: p.nombre };
+  });
+}
+
 /* ─────────────────────────── la tienda web ───────────────────────────
 
    ⚠️ QUIÉN MANDA EN QUÉ (lo decidió el dueño el 12/10/2026). Cada dato
@@ -375,10 +471,15 @@ function guardarProducto(db, actor, d){
    Nunca toca código de barras, costo, stock mínimo ni movimientos. El
    "stock" del catálogo NO se importa: es un número suelto que no dice en
    qué tienda está. El stock real sale del conteo. */
+/* rutaCatalogo es la ruta de productos.json, o el catálogo ya leído (así lo
+   pasa Cloudflare, donde el catálogo vive en la base y no en un archivo). */
 function sincronizarCatalogo(db, rutaCatalogo){
   let datos;
-  try { datos = JSON.parse(fs.readFileSync(rutaCatalogo, 'utf8')); }
-  catch (e) { falla('No se pudo leer el catálogo de la tienda web'); }
+  if (rutaCatalogo && typeof rutaCatalogo === 'object') datos = rutaCatalogo;
+  else {
+    try { datos = JSON.parse(fs.readFileSync(rutaCatalogo, 'utf8')); }
+    catch (e) { falla('No se pudo leer el catálogo de la tienda web'); }
+  }
   if (!datos || !Array.isArray(datos.productos)) falla('El catálogo de la tienda web no tiene la lista de productos');
 
   return enTransaccion(db, () => {
@@ -527,6 +628,7 @@ function normalizarItems(db, items, conVariantes = false){
    qué producto y cuántos. Si mandara el precio, cualquiera podría cobrar
    lo que quisiera con armar el pedido a mano. */
 function registrarVenta(db, actor, d){
+  manejaPlata(actor);
   const pago = d.pago === 'efectivo' || d.pago === 'qr' ? d.pago : falla('Falta elegir cómo pagó: efectivo o QR');
   const clave = d.clave == null || d.clave === '' ? null : String(d.clave);
   if (clave && !/^[A-Za-z0-9-]{8,64}$/.test(clave)) falla('La clave del cobro no es válida');
@@ -620,13 +722,14 @@ function avisoDeStock(db, tiendaId, p){
 }
 
 function anularVenta(db, actor, ventaId, motivo){
+  manejaPlata(actor);
   const m = texto(motivo, 200, 'el motivo', true);
   if (m.length < 3) falla('Escriba el motivo de la anulación');
   return enTransaccion(db, () => {
     const v = db.prepare('SELECT * FROM ventas WHERE id = ?').get(entero(ventaId, 1, 1e12, 'La venta'));
     if (!v) falla('Esa venta no existe', 404);
     if (v.anulada) falla('Esa venta ya estaba anulada', 409);
-    if (actor.rol === 'vendedor'){
+    if (actor.rol !== 'dueno'){
       if (v.usuario_id !== actor.id) falla('Solo se pueden anular las ventas propias', 403);
       if (Date.now() - v.fecha > MINUTOS_PARA_ANULAR * 60000){
         falla('Pasaron más de ' + MINUTOS_PARA_ANULAR + ' minutos: esta venta solo la puede anular el dueño', 403);
@@ -647,8 +750,9 @@ function anularVenta(db, actor, ventaId, motivo){
 }
 
 function listarVentas(db, actor, f = {}){
+  manejaPlata(actor);
   const cond = [], args = [];
-  if (actor.rol === 'vendedor'){
+  if (actor.rol !== 'dueno'){
     /* El vendedor ve las ventas de hoy de su tienda, nada más. */
     cond.push('v.tienda_id = ?'); args.push(actor.tienda_id);
     cond.push('v.fecha >= ?'); args.push(inicioDelDia());
@@ -703,7 +807,7 @@ function registrarEntrada(db, actor, d){
      (es el conteo del día cero, no hace falta motivo)
    - si ya tenía → 'ajuste', con motivo obligatorio, y queda en las alertas */
 function establecerStock(db, actor, d){
-  soloDueno(actor);
+  manejaStock(actor);
   const nota = texto(d.nota, 200, 'el motivo');
   if (!Array.isArray(d.items) || !d.items.length) falla('No hay productos en la lista');
   if (d.items.length > 2000) falla('Son demasiados productos de una sola vez');
@@ -744,7 +848,7 @@ function establecerStock(db, actor, d){
 }
 
 function listarMovimientos(db, actor, f = {}){
-  soloDueno(actor);
+  manejaStock(actor);
   const cond = [], args = [];
   if (f.tienda)   { cond.push('m.tienda_id = ?');   args.push(entero(f.tienda, 1, 1e9, 'La tienda')); }
   if (f.producto) { cond.push('m.producto_id = ?'); args.push(entero(f.producto, 1, 1e9, 'El producto')); }
@@ -912,6 +1016,7 @@ function cajaSinCerrar(db, tiendaId, usuarioId, hasta = Date.now()){
    faltante. Por eso todo gasto y retiro le aparece al dueño en Hoy, con el
    motivo y quién lo anotó: él sabe si se llevó esa plata o no. */
 function registrarGasto(db, actor, d){
+  manejaPlata(actor);
   const tipo = d.tipo === 'retiro' ? 'retiro' : 'gasto';
   const monto = dinero(d.monto, 'el monto');
   if (monto <= 0) falla('El monto tiene que ser mayor que cero');
@@ -941,12 +1046,12 @@ function listarGastos(db, f = {}){
    que recibe, en un solo paso y con el mismo movimiento ('transferencia').
    Antes había que corregir el stock a mano en las dos, y las dos
    correcciones saltaban como alerta de ajuste.
-   Solo el dueño. No se puede mandar más de lo que el sistema dice que hay
+   El dueño o la encargada. No se puede mandar más de lo que el sistema dice que hay
    en la tienda de origen: si de verdad hay más, primero se corrige ese
    stock con un conteo (acá no hay una vendedora con el producto en la mano
    y un cliente esperando, como en una venta). */
 function transferir(db, actor, d){
-  soloDueno(actor);
+  manejaStock(actor);
   const nota = texto(d.nota, 200, 'la nota');
   return enTransaccion(db, () => {
     const origen = tiendaValida(db, d.origen);
@@ -994,6 +1099,7 @@ function cajasPendientes(db){
    cuántas ventas hizo. Tiene que contar la plata y escribir lo que hay. Si
    viera el número, lo copiaría y el cierre no serviría para saber si falta. */
 function estadoDeCaja(db, actor, tiendaPedida){
+  manejaPlata(actor);
   const tiendaId = tiendaDe(db, actor, tiendaPedida);
   const p = cajaSinCerrar(db, tiendaId, actor.id);
   const r = { mia: { tienda_id: tiendaId, desde: p.desde, primera: p.primera, ventas: p.ventas, anuladas: p.anuladas, qr: p.qr,
@@ -1007,6 +1113,7 @@ function estadoDeCaja(db, actor, tiendaPedida){
 }
 
 function cerrarCaja(db, actor, d){
+  manejaPlata(actor);
   const contado = dinero(d.contado, 'cuánta plata hay');
   const nota = texto(d.nota, 200, 'la nota');
   return enTransaccion(db, () => {
@@ -1052,15 +1159,16 @@ function cerrarCaja(db, actor, d){
 
 /* La vendedora ve sus propios cierres; el dueño, los de todos. */
 function listarCierres(db, actor, f = {}){
+  manejaPlata(actor);
   const cond = [], args = [];
-  if (actor.rol === 'vendedor'){
+  if (actor.rol !== 'dueno'){
     cond.push('c.usuario_id = ?'); args.push(actor.id);
   } else {
     if (f.tienda) { cond.push('c.tienda_id = ?'); args.push(entero(f.tienda, 1, 1e9, 'La tienda')); }
     if (f.desde)  { cond.push('c.hasta >= ?');    args.push(entero(f.desde, 0, 1e14, 'Desde')); }
     if (f.hasta)  { cond.push('c.hasta < ?');     args.push(entero(f.hasta, 0, 1e14, 'Hasta')); }
   }
-  const limite = actor.rol === 'vendedor' ? 20 : 300;
+  const limite = actor.rol !== 'dueno' ? 20 : 300;
   return db.prepare(`
     SELECT c.id, c.tienda_id, t.nombre AS tienda, c.usuario_id, u.nombre AS usuario, c.desde, c.hasta,
            c.ventas, c.anuladas, c.efectivo, c.qr, c.contado, c.diferencia, c.nota, c.devoluciones, c.gastos,
@@ -1149,10 +1257,10 @@ function reporte(db, actor, f = {}){
 
 module.exports = {
   ErrorUso, inicioDelDia, fechaLocal, MINUTOS_PARA_ANULAR,
-  listarTiendas,
+  listarTiendas, crearTienda,
   contarUsuarios, configurarDueno, verificarLogin, idDeSesion, usuarioDeSesion,
-  cerrarSesiones, datosPublicos, listarUsuarios, guardarUsuario,
-  listarProductos, guardarProducto, sincronizarCatalogo, stockParaLaWeb,
+  cerrarSesiones, datosPublicos, listarUsuarios, guardarUsuario, eliminarUsuario,
+  listarProductos, guardarProducto, eliminarProducto, sincronizarCatalogo, stockParaLaWeb,
   registrarVenta, anularVenta, listarVentas, registrarEntrada, establecerStock,
   listarMovimientos, resumenHoy,
   estadoDeCaja, cerrarCaja, listarCierres, reporte, cambiarMiClave,

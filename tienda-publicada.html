@@ -1017,7 +1017,25 @@ async function cargarCatalogo(){
       '<button class="btn btn-primary" onclick="cargarCatalogo()">Reintentar</button></p>';
     return;
   }
-  products=CFG.productos||[];
+  /* Normaliza variantes al formato único { nombre, opciones: [{ label, delta }] } */
+  products=(CFG.productos||[]).map(p=>{
+    if(!p||!p.variantes) return p;
+    const v=p.variantes, base=Number(p.price)||0;
+    let ops=[];
+    if(Array.isArray(v)){
+      ops=v.map(o=>o&&typeof o==='object'?{
+        label:String(o.label??o.nombre??'').trim(),
+        delta:o.delta!==undefined?(Number(o.delta)||0):(o.precio!==undefined&&Number.isFinite(Number(o.precio))?Number(o.precio)-base:0)
+      }:null).filter(o=>o&&o.label);
+      p.variantes=ops.length?{nombre:'Opción',opciones:ops}:null;
+    }else if(typeof v==='object'&&Array.isArray(v.opciones)){
+      ops=v.opciones.map(o=>o&&typeof o==='object'?{label:String(o.label??o.nombre??'').trim(),delta:Number(o.delta)||0}:null).filter(o=>o&&o.label);
+      p.variantes=ops.length?{nombre:String(v.nombre||'Opción').trim()||'Opción',opciones:ops}:null;
+    }else{
+      p.variantes=null;
+    }
+    return p;
+  });
   categorias=CFG.categorias||[];
   envios=CFG.envios||[];
   pagos=CFG.pagos||[];

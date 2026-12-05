@@ -49,7 +49,7 @@
   <header>
     <div class="wrap">
       <div class="barra">
-        <div class="marca"><span class="ic">📦</span> Inventario</div>
+        <div class="marca"><span class="ic">📦</span> <span class="marca-txt">Inventario</span></div>
         <span class="sp"></span>
         <!-- solo el dueño elige tienda; el vendedor ve la suya fija -->
         <select id="sel-tienda" class="sel-tienda" title="Tienda en la que se está operando" hidden></select>
@@ -192,9 +192,9 @@
       </div>
       <div class="fila">
         <input id="stock-buscar" class="crece" placeholder="Buscar producto o código">
-        <label class="check"><input type="checkbox" id="stock-problemas"> Solo con problemas</label>
+        <label class="check toggle-problemas" title="Mostrar solo los productos con stock bajo o negativo"><input type="checkbox" id="stock-problemas"> <span class="si-ancho">Solo con problemas</span><span class="si-angosto">⚠️ Problemas</span></label>
       </div>
-      <p class="suave chico" id="stock-nota-web"></p>
+      <p class="suave chico ayuda" id="stock-nota-web"></p>
       <div class="tabla-caja" id="stock-tabla"></div>
 
       <div id="traspaso" hidden>
@@ -251,7 +251,7 @@
         <button id="prod-importar" title="Se hace sola cada vez que cambia el catálogo de la web; este botón la fuerza">🌐 Sincronizar con la web</button>
         <button id="prod-nuevo" class="primario">+ Nuevo producto</button>
       </div>
-      <p class="suave chico">Los que llevan 🌐 vienen de la tienda web: el nombre y el precio se cambian en el panel de la web y acá llegan solos. Lo que cree acá con “+ Nuevo producto” no sale en la web.</p>
+      <p class="suave chico ayuda">Los que llevan 🌐 vienen de la tienda web: el nombre y el precio se cambian en el panel de la web y acá llegan solos. Lo que cree acá con “+ Nuevo producto” no sale en la web.</p>
       <div class="fila">
         <input id="prod-buscar" class="crece" placeholder="Buscar producto o código">
         <label class="check"><input type="checkbox" id="prod-inactivos"> Mostrar los dados de baja</label>
@@ -275,7 +275,7 @@
           <option value="inicial">Inventario inicial</option>
         </select>
       </div>
-      <p class="suave chico">Cada cosa que entró o salió, quién la hizo y cuándo. Nada de esto se puede borrar.</p>
+      <p class="suave chico ayuda">Cada cosa que entró o salió, quién la hizo y cuándo. Nada de esto se puede borrar.</p>
       <div class="tabla-caja" id="mov-tabla"></div>
     </section>
 
@@ -283,9 +283,12 @@
     <section id="v-usuarios" class="vista" hidden>
       <div class="fila">
         <h2 class="crece">Usuarios</h2>
+        <button id="usr-tienda-nueva">+ Nueva tienda</button>
         <button id="usr-nuevo" class="primario">+ Nuevo usuario</button>
       </div>
-      <p class="suave chico">Cada vendedor con su propio usuario: así cada venta queda a nombre de quien la hizo. No compartan claves.</p>
+      <p class="suave chico">Cada persona con su propio usuario: así cada venta y cada movimiento quedan a nombre de quien lo hizo. No compartan claves.</p>
+      <p class="suave chico"><b>Vendedor</b>: cobra y recibe en su tienda. <b>Encargado de inventario</b>: recibe, cuenta y pasa mercadería entre todas las tiendas; no cobra ni ve plata, costos ni ganancias. <b>Dueño</b>: todo.</p>
+      <p class="suave chico" id="usr-tiendas"></p>
       <div class="tabla-caja" id="usr-tabla"></div>
     </section>
   </main>
@@ -355,7 +358,8 @@
       <div>
         <label for="u-rol">Rol</label>
         <select id="u-rol">
-          <option value="vendedor">Vendedor</option>
+          <option value="vendedor">Vendedor (cobra en su tienda)</option>
+          <option value="encargado">Encargado de inventario (mercadería de todas, sin plata)</option>
           <option value="dueno">Dueño (ve todo)</option>
         </select>
       </div>

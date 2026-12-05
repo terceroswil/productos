@@ -15,6 +15,7 @@ data/eventos.jsonl
 data/sesiones-cortadas
 # Base de datos del inventario: ventas, stock y usuarios de las tiendas
 data/inventario/
+data/respaldos-nube/
 
 # El stock que deja el sistema de inventario para que la tienda lo muestre.
 # Se reescribe con cada venta del mostrador: es un dato, no codigo.

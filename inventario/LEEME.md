@@ -1,13 +1,13 @@
 # 📦 Sistema de Inventario y Ventas — Los Caseritos
 
-Sistema multi-tienda (**Ivirgarzama**, **Chimoré**, **Entre Ríos**) desarrollado en JavaScript nativo sobre **Node.js 24 + SQLite (`node:sqlite`)**. Diseñado específicamente para evitar pérdidas de mercadería, desacoples de caja y descontrol de precios cuando el dueño no está presente.
+Sistema multi-tienda (**Ivirgarzama**, **Chimoré**, **Entre Ríos**, **Shinahota**) desarrollado en JavaScript nativo sobre **Node.js 24 + SQLite (`node:sqlite`)**. Diseñado específicamente para evitar pérdidas de mercadería, desacoples de caja y descontrol de precios cuando el dueño no está presente.
 
 ---
 
 ## 🚀 Cómo arrancar
 
 1. **Doble clic en `INICIAR.bat`**, el mismo de la tienda. Desde el 12/10/2026 el inventario va **dentro** de la tienda: un solo programa (`serve.js`), un solo puerto (3001). Cerrar la ventana apaga los dos.
-2. Se abre en **https://loscaseritos.com/inventario** desde cualquier lado (las tres tiendas, el celular del dueño), o en `http://localhost:3001/inventario` en esta PC.
+2. Se abre en **https://loscaseritos.com/inventario** desde cualquier lado (las cuatro tiendas, el celular del dueño), o en `http://localhost:3001/inventario` en esta PC.
    - Suelto (`node inventario/servidor.js`, puerto 3003) solo se usa para las pruebas. No correrlo a la vez que la tienda contra la misma base.
 3. **Primera vez:** Te pedirá crear la cuenta del **Dueño** (nombre, usuario y contraseña de al menos 8 caracteres).
 4. **Para probar en celulares o tablets de la misma red WiFi:**
@@ -29,6 +29,7 @@ Sistema multi-tienda (**Ivirgarzama**, **Chimoré**, **Entre Ríos**) desarrolla
 3. **Firmado por usuario y sucursal:**
    - Cada empleado tiene su cuenta asignada a su tienda.
    - La vendedora solo puede operar en su tienda. No puede ver costos de compra, ganancias ni reportes globales.
+   - **Encargado de inventario** (desde el 02/12/2026): recibe, cuenta, pasa mercadería entre tiendas y ve el historial en **todas** las tiendas. No cobra, no tiene caja ni gastos, y no ve costos, ganancias, precios ni usuarios. Pestañas: Stock, Recibir, Movimientos.
 4. **Control estricto de anulaciones:**
    - Una venta no se puede borrar.
    - El vendedor solo puede anular su propia venta durante los primeros 30 minutos y con motivo justificado.
@@ -97,6 +98,8 @@ Cada dato tiene **un solo dueño** (decidido el 12/10/2026):
 - **Un producto creado acá** con "+ Nuevo producto" no sale en la web. Para que salga, se lo crea en el panel de la web **con el mismo nombre**: el inventario los vincula en vez de duplicarlo, y conserva código, costo y movimientos.
 - **Un producto borrado de la web**: si en alguna tienda queda mercadería (o un negativo sin aclarar), acá sigue vendiéndose, desvinculado y editable. Si no queda nada, se da de baja solo. No se borra: vuelve con "Mostrar los dados de baja" o cargándolo de nuevo en la web.
 - **Uno dado de baja que se vuelve a cargar en la web con el mismo nombre** se vincula y vuelve a venderse. Antes quedaba vinculado pero inactivo: salía en la web y en el mostrador no existía.
+- **Botón Eliminar en Usuarios**: la cuenta que nunca cobró, recibió, contó ni cerró caja se borra; la que ya trabajó se da de baja (no entra más, se le cortan las sesiones) para que sus ventas y cierres sigan diciendo quién los hizo. Nadie se elimina a sí mismo y siempre queda un dueño activo.
+- **Botón Eliminar** (Productos, solo los que no son de la web): sin ninguna venta ni movimiento se borra de verdad; con historial se da de baja, porque ventas y movimientos no se pueden borrar. Los 🌐 se borran en el panel: dados de baja acá seguirían vendiéndose en la web y no en el mostrador.
 - **El inventario se entera en el momento** en que el panel guarda (la tienda llama a `alDia()`), no recién cuando alguien abre esta pantalla.
 - **Los pedidos de la web no descuentan stock solos**: llegan por WhatsApp. El stock baja cuando se cobran en "Vender".
 - El catálogo que se lee es el `productos.json` de esta misma carpeta, el que edita la tienda. Al arrancar, la consola dice de dónde está leyendo (`Web →`). `INV_CATALOGO` solo hace falta en las pruebas, o si algún día el inventario vuelve a vivir en otra carpeta: ahí tiene que apuntar al de la TIENDA, no a una copia.
@@ -123,7 +126,7 @@ Cada dato tiene **un solo dueño** (decidido el 12/10/2026):
 - [`inventario/db.js`](db.js): Conexión SQLite nativa (`node:sqlite`), modo WAL, índices y triggers de inmutabilidad.
 - [`inventario/operaciones.js`](operaciones.js): Lógica de negocio (ventas, entradas, ajustes, catálogo, login, sesiones, reportes).
 - [`inventario/servidor.js`](servidor.js): Servidor HTTP en puerto `3003`, cabeceras CSP, limitador de intentos y sesiones protegidas.
-- [`inventario/prueba.js`](prueba.js): Suite de pruebas automatizadas con base y "tienda web" temporales (55 comprobaciones de punta a punta). Correr `node inventario/prueba.js` después de cualquier cambio.
+- [`inventario/prueba.js`](prueba.js): Suite de pruebas automatizadas con base y "tienda web" temporales (62 comprobaciones de punta a punta). La migración de la tabla de usuarios se prueba aparte en la nube local: `node cloudflare/herramientas/prueba-migracion.cjs`. Correr `node inventario/prueba.js` después de cualquier cambio.
 - [`inventario/publico/index.html`](publico/index.html): Interfaz adaptable para computadora, tablet o celular.
 - [`inventario/publico/estilos.css`](publico/estilos.css): Estilos oscuros acordes al diseño de Los Caseritos.
 - [`inventario/publico/app.js`](publico/app.js): Lógica de la interfaz (búsqueda instantánea, lector de código de barras, cobro, cambio, etc.).

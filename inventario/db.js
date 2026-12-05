@@ -15,28 +15,31 @@
    movimiento (un ajuste o una anulación), y los dos quedan a la vista.
    ══════════════════════════════════════════════════════════════════════ */
 
-const { DatabaseSync } = require('node:sqlite');
+/* node:sqlite se pide recién en abrir(): en Cloudflare (cloudflare/) este
+   archivo se carga por ESQUEMA, migrar y enTransaccion, y allá no existe. */
 const fs = require('fs');
 const path = require('path');
 
-const VERSION_ESQUEMA = 5;
+const VERSION_ESQUEMA = 6;
 
-/* Las tres tiendas del cliente. Se cargan solas la primera vez. */
-const TIENDAS_INICIALES = ['Ivirgarzama', 'Chimoré', 'Entre Ríos'];
+/* Las tiendas del cliente. Se cargan solas: la primera vez todas, y en una
+   base que ya existe, las que falten (así entró Shinahota el 02/12/2026, sin
+   tocar los números de las otras tres). Se comparan por nombre. */
+const TIENDAS_INICIALES = ['Ivirgarzama', 'Chimoré', 'Entre Ríos', 'Shinahota'];
 
-const ESQUEMA = `
-CREATE TABLE IF NOT EXISTS tiendas(
-  id      INTEGER PRIMARY KEY,
-  nombre  TEXT NOT NULL UNIQUE,
-  activa  INTEGER NOT NULL DEFAULT 1
-);
-
+/* Tres tipos de usuario (v6, 02/12/2026):
+   - dueno:     todo, en todas las tiendas.
+   - encargado: la mercadería de TODAS las tiendas (recibir, contar,
+                traspasos, historial). No cobra, no ve caja, costos ni
+                ganancias, y no toca precios ni usuarios.
+   - vendedor:  cobra y recibe en SU tienda. */
+const USUARIOS_SQL = `
 CREATE TABLE IF NOT EXISTS usuarios(
   id             INTEGER PRIMARY KEY,
   usuario        TEXT NOT NULL UNIQUE COLLATE NOCASE,
   nombre         TEXT NOT NULL,
   clave_hash     TEXT NOT NULL,
-  rol            TEXT NOT NULL CHECK (rol IN ('dueno','vendedor')),
+  rol            TEXT NOT NULL CHECK (rol IN ('dueno','encargado','vendedor')),
   tienda_id      INTEGER REFERENCES tiendas(id),
   activo         INTEGER NOT NULL DEFAULT 1,
   -- Va dentro de la cookie. Subirlo corta las sesiones abiertas de ESE
@@ -44,8 +47,18 @@ CREATE TABLE IF NOT EXISTS usuarios(
   version_sesion INTEGER NOT NULL DEFAULT 1,
   creado         INTEGER NOT NULL,
   -- un vendedor siempre pertenece a una tienda
-  CHECK (rol = 'dueno' OR tienda_id IS NOT NULL)
+  CHECK (rol <> 'vendedor' OR tienda_id IS NOT NULL)
 );
+`;
+const COLUMNAS_USUARIOS = 'id, usuario, nombre, clave_hash, rol, tienda_id, activo, version_sesion, creado';
+
+const ESQUEMA = `
+CREATE TABLE IF NOT EXISTS tiendas(
+  id      INTEGER PRIMARY KEY,
+  nombre  TEXT NOT NULL UNIQUE,
+  activa  INTEGER NOT NULL DEFAULT 1
+);
+${USUARIOS_SQL}
 
 -- Los importes van en CENTAVOS (enteros). Con decimales, 0.1 + 0.2 no da 0.3
 -- y la caja terminaría descuadrando por errores de redondeo.
@@ -198,6 +211,7 @@ BEGIN SELECT RAISE(ABORT, 'De una venta solo se puede registrar su anulación, u
 `;
 
 function abrir(carpeta){
+  const { DatabaseSync } = require('node:sqlite');
   fs.mkdirSync(carpeta, { recursive: true });
   const db = new DatabaseSync(path.join(carpeta, 'inventario.db'));
   /* WAL: las lecturas no esperan a las escrituras. busy_timeout: si dos
@@ -205,13 +219,16 @@ function abrir(carpeta){
   db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   db.exec(ESQUEMA);
   migrar(db);
-
-  const { n } = db.prepare('SELECT COUNT(*) AS n FROM tiendas').get();
-  if (n === 0){
-    const alta = db.prepare('INSERT INTO tiendas(nombre) VALUES (?)');
-    TIENDAS_INICIALES.forEach(t => alta.run(t));
-  }
+  asegurarTiendas(db);
   return db;
+}
+
+/* Agrega las tiendas de TIENDAS_INICIALES que todavía no estén. Una tienda
+   que se dio de baja (activa = 0) sigue existiendo y no se vuelve a crear. */
+function asegurarTiendas(db){
+  const hay = new Set(db.prepare('SELECT nombre FROM tiendas').all().map(t => t.nombre));
+  const alta = db.prepare('INSERT INTO tiendas(nombre) VALUES (?)');
+  TIENDAS_INICIALES.forEach(t => { if (!hay.has(t)) alta.run(t); });
 }
 
 /* Lo que cambió desde la versión 1. CREATE TABLE IF NOT EXISTS no toca una
@@ -231,10 +248,43 @@ function migrar(db){
   if (!tiene('cierres', 'cerrado_por'))   db.exec('ALTER TABLE cierres ADD COLUMN cerrado_por INTEGER REFERENCES usuarios(id)');
   /* v5: gastos y retiros de caja (la tabla gastos la crea ESQUEMA) */
   if (!tiene('cierres', 'gastos'))        db.exec('ALTER TABLE cierres ADD COLUMN gastos INTEGER NOT NULL DEFAULT 0');
+  /* v6: el tipo de usuario "encargado". La regla de qué tipos valen está
+     dentro de la tabla (un CHECK) y SQLite no deja cambiarla: hay que
+     rehacer la tabla. Ver rehacerUsuarios(). */
+  const u = db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'usuarios'").get();
+  if (u && !String(u.sql).includes("'encargado'")) rehacerUsuarios(db);
   /* Va acá y no en ESQUEMA: en una base vieja la columna recién existe ahora. */
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS ventas_clave ON ventas(clave) WHERE clave IS NOT NULL');
-  const { user_version } = db.prepare('PRAGMA user_version').get();
-  if (user_version < VERSION_ESQUEMA) db.exec('PRAGMA user_version = ' + VERSION_ESQUEMA);
+  /* El número de versión es solo una etiqueta: lo de arriba ya dejó la base
+     al día. Cloudflare no deja leerlo ("not authorized") y por eso no puede
+     tumbar la puesta al día. */
+  try {
+    const { user_version } = db.prepare('PRAGMA user_version').get();
+    if (user_version < VERSION_ESQUEMA) db.exec('PRAGMA user_version = ' + VERSION_ESQUEMA);
+  } catch (e) { /* Cloudflare */ }
+}
+
+/* Rehace la tabla usuarios con el esquema nuevo, con los mismos números
+   de usuario (las ventas, movimientos y cierres los nombran por número).
+   ⚠️ Las otras tablas apuntan a usuarios: al tirarla, SQLite anota cada
+   venta o movimiento que queda "huérfano" y no deja terminar. Con
+   defer_foreign_keys la cuenta se revisa recién al final, y para entonces
+   las filas volvieron con el mismo número y la cuenta quedó en cero.
+   Es lo único que permite Cloudflare: ahí no se pueden apagar las claves
+   foráneas. Todo va en una transacción: si algo falla, queda como estaba. */
+function rehacerUsuarios(db){
+  enTransaccion(db, () => {
+    db.exec('PRAGMA defer_foreign_keys = ON');
+    db.exec('DROP TABLE IF EXISTS usuarios_copia');
+    db.exec('CREATE TABLE usuarios_copia AS SELECT ' + COLUMNAS_USUARIOS + ' FROM usuarios');
+    const antes = db.prepare('SELECT COUNT(*) AS n FROM usuarios_copia').get().n;
+    db.exec('DROP TABLE usuarios');
+    db.exec(USUARIOS_SQL);
+    db.exec('INSERT INTO usuarios(' + COLUMNAS_USUARIOS + ') SELECT ' + COLUMNAS_USUARIOS + ' FROM usuarios_copia ORDER BY id');
+    const despues = db.prepare('SELECT COUNT(*) AS n FROM usuarios').get().n;
+    if (despues !== antes) throw new Error('Al rehacer usuarios se perdieron filas: ' + antes + ' → ' + despues);
+    db.exec('DROP TABLE usuarios_copia');
+  });
 }
 
 /* ⚠️ Esta base ES el negocio: ventas, stock y quién hizo qué. Si el archivo
@@ -268,6 +318,9 @@ function respaldar(db, carpeta, hoy, conservar = 30){
    IMMEDIATE toma el candado de escritura al empezar: así dos ventas
    simultáneas del mismo producto no leen el mismo stock a la vez. */
 function enTransaccion(db, fn){
+  /* En Cloudflare la base no acepta BEGIN/COMMIT: trae su propio
+     ayudante, que deshace todo si fn() revienta (cloudflare/src/base.js). */
+  if (typeof db.transaccion === 'function') return db.transaccion(fn);
   db.exec('BEGIN IMMEDIATE');
   try {
     const r = fn();
@@ -279,4 +332,4 @@ function enTransaccion(db, fn){
   }
 }
 
-module.exports = { abrir, enTransaccion, respaldar, TIENDAS_INICIALES };
+module.exports = { abrir, enTransaccion, respaldar, TIENDAS_INICIALES, asegurarTiendas, ESQUEMA, migrar };

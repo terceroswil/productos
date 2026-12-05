@@ -104,7 +104,9 @@
       "sub": [
         "Celulares",
         "Audio",
-        "Computación"
+        "Computación",
+        "Relojes inteligentes",
+        "Drones"
       ]
     },
     {
@@ -156,29 +158,278 @@
       "id": 15
     },
     {
-      "cat": "Cocina",
-      "sub": "Café",
-      "em": "☕",
-      "marca": "",
-      "name": "Cafetera italiana 6 tazas",
-      "desc": "Cafetera de aluminio para 6 tazas. Producto de ejemplo.",
-      "descLarga": "Cafetera italiana tipo moka, de aluminio, para 6 tazas. Sirve en cocina a gas o eléctrica.",
-      "price": 95,
-      "precioAntes": 0,
-      "stock": 10,
-      "nuevo": false,
+      "cat": "Tecnología",
+      "sub": "Relojes inteligentes",
+      "em": "⌚",
+      "marca": "T800 Ultra",
+      "name": "Smartwatch T800 Ultra Big 2.09\" Pantalla Infinita",
+      "desc": "Smartwatch con pantalla gigante de 2.09 pulgadas, carga inalámbrica magnética y múltiples modos deportivos.",
+      "descLarga": "Smartwatch modelo T800 Ultra con pantalla infinita de alta resolución de 2.09\", carcasa de aleación resistente y diseño deportivo. Monitorea ritmo cardíaco, oxígeno en sangre, pasos y calorías. Permite recibir notificaciones de WhatsApp, llamadas y mensajes. Incluye cargador magnético inalámbrico.",
+      "price": 75,
+      "precioAntes": 150,
+      "stock": 30,
+      "nuevo": true,
       "palabras": [
-        "cafetera",
-        "cafe",
-        "moka",
-        "italiana"
+        "smartwatch",
+        "reloj",
+        "t800",
+        "ultra",
+        "reloj inteligente",
+        "pantalla infinita",
+        "tecnologia"
       ],
       "img": [
-        "img/p5.jpg"
+        "img/smartwatch-t800-ultra.jpg",
+        "img/smartwatch-t800-ultra-colores.jpg"
+      ],
+      "variantes": {
+        "nombre": "Color de correa",
+        "opciones": [
+          {
+            "label": "Correa Naranja",
+            "delta": 0
+          },
+          {
+            "label": "Correa Negra",
+            "delta": 0
+          },
+          {
+            "label": "Correa Blanca / Beige",
+            "delta": 0
+          }
+        ]
+      },
+      "id": 16
+    },
+    {
+      "cat": "Tecnología",
+      "sub": "Audio",
+      "em": "🔊",
+      "marca": "Los Caseritos",
+      "name": "Parlante Bluetooth Torre 2500W PMPO con Micrófono y Luz LED RGB",
+      "desc": "Parlante tipo torre con potente sonido de 2500W PMPO, luces LED RGB rítmicas y micrófono inalámbrico incluido.",
+      "descLarga": "Parlante portátil Bluetooth modelo Torre con woofer de 6.5\" y potencia de 2500W PMPO (10W RMS). Cuenta con panel frontal de iluminación LED multicolor, batería interna recargable de larga duración, conexión Bluetooth, ranura para memoria USB/MicroSD y radio FM. Incluye micrófono inalámbrico para karaoke y reuniones familiares.",
+      "price": 365,
+      "precioAntes": 565,
+      "stock": 3,
+      "nuevo": true,
+      "palabras": [
+        "parlante",
+        "bluetooth",
+        "altavoz",
+        "torre",
+        "microfono",
+        "luces led",
+        "rgb",
+        "karaoke",
+        "sonido"
+      ],
+      "img": [
+        "img/parlante-bluetooth-torre-2500w-pmpo-con--mwof05trtoq.jpg",
+        "img/parlante-bluetooth-torre-2500w-pmpo-con--mwof068ukcc.jpg"
       ],
       "variantes": null,
-      "id": 16
+      "id": 17
+    },
+    {
+      "cat": "Tecnología",
+      "sub": "Drones",
+      "em": "🛸",
+      "marca": "CZ05",
+      "name": "Dron CZ05 con Cámara HD y Control Remoto (Principiantes)",
+      "desc": "Dron con cámara HD y control remoto con soporte para celular, ideal para aprender a pilotear con protectores de hélices.",
+      "descLarga": "Dron cuadricóptero modelo CZ05 diseñado especialmente para aprender a pilotear de forma intuitiva y segura. Equipado con cámara HD que transmite video en tiempo real a tu smartphone vía WiFi, control remoto ergonómico de 2.4 GHz con soporte para teléfono, función de despegue y aterrizaje automático con un solo botón, giroscopio de 6 ejes para máximo equilibrio y jaula protectora integral anti-choques.",
+      "price": 225,
+      "precioAntes": 355,
+      "stock": 16,
+      "nuevo": true,
+      "palabras": [
+        "dron",
+        "drone",
+        "cz05",
+        "camara",
+        "control remoto",
+        "aprender a pilotear",
+        "quadcopter",
+        "vuelo"
+      ],
+      "img": [
+        "img/dron-cz05-con-camara-hd-y-control-remoto-mwof0vfp8q4.jpg"
+      ],
+      "variantes": null,
+      "id": 18
+    },
+    {
+      "cat": "Belleza",
+      "sub": "Cuidado personal",
+      "em": "💈",
+      "marca": "Vintage T9",
+      "name": "Máquina Rasuradora Eléctrica Metálica Vintage T9 Dragón USB",
+      "desc": "Cortadora y rasuradora de cabello metálica grabada en relieve con cuchillas de titanio y recarga rápida USB.",
+      "descLarga": "Máquina eléctrica rasuradora y perfiladora estilo vintage con elegante acabado metálico grabado con relieve de dragón dorado. Cuchilla en T de titanio para corte al ras de alta precisión sin irritar la piel, motor rotativo potente y silencioso, batería de litio recargable por USB. Incluye 4 peines guía de corte (1.5mm, 2mm, 3mm, 4mm), cable cargador USB, cepillo de limpieza y aceite lubricante.",
+      "price": 60,
+      "precioAntes": 120,
+      "stock": 19,
+      "nuevo": true,
+      "palabras": [
+        "rasuradora",
+        "afeitadora",
+        "maquina afeitar",
+        "vintage t9",
+        "cortadora de pelo",
+        "barberia",
+        "dragon",
+        "belleza"
+      ],
+      "img": [
+        "img/maquina-rasuradora-electrica-metalica-vi-mwof1o47wen.jpg"
+      ],
+      "variantes": null,
+      "id": 19
+    },
+    {
+      "cat": "Herramientas",
+      "sub": "Manuales",
+      "em": "🔦",
+      "marca": "Lelong",
+      "name": "Linterna LED Táctica Recargable con Detector de Billetes UV Lelong",
+      "desc": "Linterna táctica metálica recargable con luz LED de alta potencia, luz ultravioleta para billetes falsos y luz lateral.",
+      "descLarga": "Linterna táctica multiusos Lelong LZ-8303 construida en aleación de aluminio aeroespacial resistente a golpes y agua. Posee luz LED frontal blanca ultrabrillante con zoom telescópico, luz ultravioleta (UV) de onda precisa para verificar billetes falsos y sellos de seguridad, y panel LED lateral COB para usar como lámpara de trabajo. Batería interna recargable por USB. Incluye estuche táctico rígido.",
+      "price": 45,
+      "precioAntes": 85,
+      "stock": 5,
+      "nuevo": true,
+      "palabras": [
+        "linterna",
+        "linterna led",
+        "detector de billetes",
+        "luz uv",
+        "lelong",
+        "linterna tactica",
+        "recargable",
+        "herramientas"
+      ],
+      "img": [
+        "img/linterna-led-tactica-recargable-con-dete-mwof201e40u.jpg"
+      ],
+      "variantes": null,
+      "id": 20
+    },
+    {
+      "cat": "Tecnología",
+      "sub": "Computación",
+      "em": "📶",
+      "marca": "WiFi Repeater",
+      "name": "Repetidor Amplificador WiFi 4 Antenas Doble Banda 1200 Mbps",
+      "desc": "Expansor y amplificador de señal WiFi doble banda (2.4 GHz + 5 GHz) con 4 antenas y puerto de red LAN/WAN.",
+      "descLarga": "Repetidor y amplificador de señal WiFi de alta velocidad que elimina los puntos muertos de tu casa o negocio. Velocidad combinada de hasta 1200 Mbps gracias a su tecnología de doble banda simultánea (2.4 GHz para mayor alcance y 5 GHz para streaming y juegos sin cortes). Incorpora 4 antenas omnidireccionales de alta ganancia ajustables, botón WPS para conexión rápida en segundos y puerto Ethernet para conectar Smart TV o PC por cable.",
+      "price": 165,
+      "precioAntes": 265,
+      "stock": 3,
+      "nuevo": true,
+      "palabras": [
+        "repetidor wifi",
+        "expansor wifi",
+        "amplificador wifi",
+        "rompemuros",
+        "doble banda",
+        "1200mbps",
+        "antenas",
+        "internet",
+        "redes"
+      ],
+      "img": [
+        "img/repetidor-amplificador-wifi-4-antenas-do-mwof2monjm5.jpg"
+      ],
+      "variantes": null,
+      "id": 21
+    },
+    {
+      "cat": "Hogar",
+      "sub": "Iluminación",
+      "em": "☀️",
+      "marca": "Solar Light",
+      "name": "Reflector Solar Exterior Triple Cabezal con Sensor de Movimiento",
+      "desc": "Lámpara solar triple cabezal direccionable con sensor inteligente de movimiento y panel solar de recarga automática.",
+      "descLarga": "Foco reflector solar para exteriores con diseño innovador de 3 cabezales articulados independientes que permiten iluminar hasta 270 grados. Funciona 100% con energía solar sin costo de electricidad ni molestos cables. Incluye sensor de movimiento inteligente que enciende la luz a máxima potencia al detectar personas y la atenúa cuando no hay nadie. Carcasa hermética impermeable resistente a lluvia, viento y sol intenso.",
+      "price": 100,
+      "precioAntes": 250,
+      "stock": 9,
+      "nuevo": true,
+      "palabras": [
+        "foco solar",
+        "reflector solar",
+        "sensor de movimiento",
+        "lampara solar",
+        "iluminacion exterior",
+        "energia solar",
+        "hogar"
+      ],
+      "img": [
+        "img/reflector-solar-exterior-triple-cabezal--mwof2ybu96a.jpg"
+      ],
+      "variantes": null,
+      "id": 22
+    },
+    {
+      "cat": "Hogar",
+      "sub": "Iluminación",
+      "em": "💡",
+      "marca": "Tomate",
+      "name": "Farol Solar LED Exterior 400W IP66 con Control Remoto Tomate",
+      "desc": "Potente farol solar tipo poste de 400W de alta luminosidad con sensor de presencia, protección IP66 y control remoto.",
+      "descLarga": "Luminaria solar para alumbrado público, patios, entradas y canchas marca Tomate modelo TD-L042 con 400W de potencia luminosa. Panel solar monocristalino integrado en la parte superior con carga rápida incluso en días nublados. Batería de alta capacidad para iluminar toda la noche. Cuenta con certificación IP66 a prueba de intemperie y control remoto infrarrojo para configurar brillo y temporizador de apagado.",
+      "price": 100,
+      "precioAntes": 200,
+      "stock": 15,
+      "nuevo": true,
+      "palabras": [
+        "farol solar",
+        "lampara solar",
+        "alumbrado exterior",
+        "tomate",
+        "400w",
+        "control remoto",
+        "foco poste",
+        "hogar"
+      ],
+      "img": [
+        "img/farol-solar-400w-control-remoto.jpg",
+        "img/farol-solar-led-exterior-400w-ip66-con-c-mwof3hdddb6.jpg"
+      ],
+      "variantes": null,
+      "id": 23
+    },
+    {
+      "cat": "Hogar",
+      "sub": "Iluminación",
+      "em": "🌈",
+      "marca": "Smart LED",
+      "name": "Foco LED Inteligente RGB Multicolor con App y WiFi",
+      "desc": "Foco LED inteligente WiFi rosca estándar E27 con más de 16 millones de colores RGB, temporizador y control por app.",
+      "descLarga": "Foco LED inteligente con conectividad WiFi para transformar la ambientación de cualquier habitación. Controla el encendido, apagado, brillo y tonalidad desde cualquier lugar usando la aplicación en tu celular. Elige entre más de 16 millones de colores vivos o luz blanca cálida y fría. Compatible con control por voz (Alexa y Google Assistant) y sincronización con música para fiestas y descanso.",
+      "price": 35,
+      "precioAntes": 75,
+      "stock": 15,
+      "nuevo": true,
+      "palabras": [
+        "foco led",
+        "foco inteligente",
+        "smart bulb",
+        "rgb",
+        "multicolor",
+        "wifi",
+        "alexa",
+        "google home",
+        "e27",
+        "hogar"
+      ],
+      "img": [
+        "img/foco-led-inteligente-rgb-multicolor-con--mwof3poqn70.jpg"
+      ],
+      "variantes": null,
+      "id": 24
     }
   ],
-  "ultimoId": 16
+  "ultimoId": 25
 }

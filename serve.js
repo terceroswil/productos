@@ -335,6 +335,34 @@ function resumenEventos(){
 
 /* ─────────────────── guardar el catálogo desde admin.html ─────────────────── */
 
+/* Normaliza variantes al formato único { nombre, opciones: [{ label, delta }] } */
+function normalizarVariantes(v, precioBase){
+  if (!v) return null;
+  const base = Number(precioBase) || 0;
+  if (Array.isArray(v)){
+    const opciones = v.map(o => {
+      if (!o || typeof o !== 'object') return null;
+      const label = String(o.label ?? o.nombre ?? '').trim();
+      if (!label) return null;
+      const delta = o.delta !== undefined
+        ? (Number(o.delta) || 0)
+        : (o.precio !== undefined && Number.isFinite(Number(o.precio)) ? Number(o.precio) - base : 0);
+      return { label, delta };
+    }).filter(Boolean);
+    return opciones.length ? { nombre: 'Opción', opciones } : null;
+  }
+  if (typeof v === 'object' && Array.isArray(v.opciones)){
+    const opciones = v.opciones.map(o => {
+      if (!o || typeof o !== 'object') return null;
+      const label = String(o.label ?? o.nombre ?? '').trim();
+      if (!label) return null;
+      return { label, delta: Number(o.delta) || 0 };
+    }).filter(Boolean);
+    return opciones.length ? { nombre: String(v.nombre || 'Opción').trim() || 'Opción', opciones } : null;
+  }
+  return null;
+}
+
 function guardarCatalogo(texto, confirmado){
   const datos = JSON.parse(texto);                 // si el JSON está mal, revienta acá y no se escribe nada
   if (!Array.isArray(datos.productos)) throw new Error('Falta el arreglo "productos"');
@@ -379,8 +407,14 @@ function guardarCatalogo(texto, confirmado){
 
   /* "stockInv" no es un dato del producto: lo agrega catalogoConStock() al
      servir el catálogo, y el panel lo devuelve tal cual lo recibió. Si se
-     guardara, quedaría pegado aunque después se apague el inventario. */
-  for (const p of datos.productos) if (p) delete p.stockInv;
+     guardara, quedaría pegado aunque después se apague el inventario.
+     También se normalizan las variantes para garantizar siempre el formato
+     { nombre, opciones: [{ label, delta }] } o null. */
+  for (const p of datos.productos){
+    if (!p) continue;
+    delete p.stockInv;
+    p.variantes = normalizarVariantes(p.variantes, p.price);
+  }
   delete datos.stockInvTienda;
 
   /* Freno de mano: perder la mitad de los productos de golpe casi siempre es

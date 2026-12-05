@@ -149,8 +149,12 @@ function intentosRestantes(ip){
   return Math.max(0, LIMITE - (r ? r.n : 0));
 }
 
-/* Se limpia sola cada tanto para que el Map no crezca sin fin */
-setInterval(() => {
+/* Se limpia sola cada tanto para que el Map no crezca sin fin.
+   En Cloudflare no se puede prender un reloj al cargar el archivo, y no hace
+   falta: allá el programa se apaga solo cuando nadie lo usa y el Map se va
+   con él. */
+const enCloudflare = typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers';
+if (!enCloudflare) setInterval(() => {
   const ahora = Date.now();
   for (const [ip, r] of intentos) {
     if (!r.hasta || r.hasta < ahora) intentos.delete(ip);

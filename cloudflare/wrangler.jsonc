@@ -1,0 +1,36 @@
+/* Configuración de Cloudflare para Los Caseritos. Ver LEEME.md. */
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "loscaseritos",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  /* Las páginas. Las copia herramientas/preparar.cjs; run_worker_first hace
+     que TODO pase antes por src/worker.js, que decide qué se ve. */
+  "assets": {
+    "directory": "./publico",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "html_handling": "none",
+    "not_found_handling": "none"
+  },
+
+  /* Los datos: catálogo, fotos, panel e inventario (src/tienda.js) */
+  "durable_objects": {
+    "bindings": [{ "name": "TIENDA", "class_name": "Tienda" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Tienda"] }],
+
+  /* Los errores y los console.log se ven en el panel de Cloudflare */
+  "observability": { "enabled": true },
+
+  /* El dominio de verdad (paso 6 de LEEME.md, 15/10/2026). Antes salía de la
+     PC por el túnel moto-ivir; ese registro se borró del túnel y del DNS. */
+  "routes": [{ "pattern": "loscaseritos.com", "custom_domain": true }],
+
+  /* La dirección de prueba (loscaseritos.loscaseritos-cloudflare.workers.dev)
+     quedó apagada al pasar el dominio: una sola entrada a la tienda. Para
+     probar algo sin tocar la de verdad, se puede volver a prender acá. */
+  "workers_dev": false
+}

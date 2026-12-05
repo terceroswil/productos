@@ -1,0 +1,13 @@
+{
+  "name": "loscaseritos-cloudflare",
+  "private": true,
+  "description": "Los Caseritos (tienda + inventario) corriendo en Cloudflare Workers",
+  "scripts": {
+    "preparar": "node herramientas/preparar.cjs",
+    "local": "node herramientas/preparar.cjs && wrangler dev",
+    "publicar": "node herramientas/preparar.cjs && wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.151.0"
+  }
+}

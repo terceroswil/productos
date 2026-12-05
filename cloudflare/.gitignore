@@ -1,0 +1,11 @@
+node_modules/
+.wrangler/
+# lo arma herramientas/preparar.cjs
+publico/
+src/version-panel.js
+# secretos: NUNCA al repositorio
+.dev.vars
+.dev.vars.*
+.carga-secreto
+.secretos-nube.json
+.direccion

@@ -690,11 +690,43 @@ function verMas(btn){
 
 /* ═════════════ carga ═════════════ */
 
+/* Normaliza variantes al formato único { nombre, opciones: [{ label, delta }] }.
+   Si llegara un arreglo o un objeto incompleto, lo corrige sin romper la edición. */
+function normalizarVariantes(v, precioBase){
+  if(!v) return null;
+  const base = Number(precioBase) || 0;
+  if(Array.isArray(v)){
+    const ops = v.map(o => {
+      if(!o || typeof o !== 'object') return null;
+      const label = String(o.label ?? o.nombre ?? '').trim();
+      if(!label) return null;
+      const delta = o.delta !== undefined
+        ? (Number(o.delta) || 0)
+        : (o.precio !== undefined && Number.isFinite(Number(o.precio)) ? Number(o.precio) - base : 0);
+      return { label, delta };
+    }).filter(Boolean);
+    return ops.length ? { nombre: 'Opción', opciones: ops } : null;
+  }
+  if(typeof v === 'object' && Array.isArray(v.opciones)){
+    const ops = v.opciones.map(o => {
+      if(!o || typeof o !== 'object') return null;
+      const label = String(o.label ?? o.nombre ?? '').trim();
+      if(!label) return null;
+      return { label, delta: Number(o.delta) || 0 };
+    }).filter(Boolean);
+    return ops.length ? { nombre: String(v.nombre || 'Opción').trim() || 'Opción', opciones: ops } : null;
+  }
+  return null;
+}
+
 async function cargar(){
   try{
     const r=await fetch('productos.json',{cache:'no-cache'});
     CFG=await r.json();
   }catch(e){ toast('No se pudo leer productos.json'); return; }
+  for(const p of (CFG.productos||[])){
+    if(p) p.variantes = normalizarVariantes(p.variantes, p.price);
+  }
   /* Leerlo ACA: marcarLimpio() borra el de localStorage un par de lineas mas
      abajo, y para entonces ya no habria nada que ofrecer. */
   /* El número más alto que se usó alguna vez. No baja al borrar productos:
@@ -738,7 +770,7 @@ function pintarTabla(){
     const sin=!(Number(p.stock)>0);
     return '<tr>'+
       '<td><img class="foto" src="'+esc((p.img&&p.img[0])||'')+'" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement(\'div\'),{className:\'foto\',textContent:\''+esc(p.em||'📦')+'\',style:\'display:grid;place-items:center;font-size:1.3rem\'}))"></td>'+
-      '<td><div class="nom">'+esc(p.name)+'</div><div class="sub">#'+p.id+(p.variantes?' · '+esc(p.variantes.nombre):'')+'</div></td>'+
+      '<td><div class="nom">'+esc(p.name)+'</div><div class="sub">#'+p.id+(p.variantes&&p.variantes.nombre?' · '+esc(p.variantes.nombre):'')+'</div></td>'+
       '<td class="oculta-movil"><div>'+esc(p.cat)+'</div><div class="sub">'+esc(p.sub||'—')+'</div></td>'+
       '<td><input class="celda" type="number" min="0" value="'+Number(p.price)+'" onchange="editarCampo('+p.id+',\'price\',this.value)"></td>'+
       '<td class="oculta-movil"><input class="celda" type="number" min="0" value="'+Number(p.precioAntes||0)+'" onchange="editarCampo('+p.id+',\'precioAntes\',this.value)"></td>'+
@@ -908,8 +940,9 @@ function editar(id){
   fotosActuales = p&&p.img ? p.img.slice() : [];
   pintarFotos();
   $('ayudaFotos').textContent='La primera es la que se ve en el catálogo. Se achican solas para que la tienda cargue rápido. Podés arrastrarlas acá también.';
-  $('eVarNom').value=p&&p.variantes?p.variantes.nombre:'';
-  $('eVarOps').value=p&&p.variantes?p.variantes.opciones.map(o=>o.label+' = '+o.delta).join('\n'):'';
+  const vNorm = p ? normalizarVariantes(p.variantes, p.price) : null;
+  $('eVarNom').value = vNorm ? vNorm.nombre : '';
+  $('eVarOps').value = vNorm ? vNorm.opciones.map(o=>o.label+' = '+o.delta).join('\n') : '';
   $('dlg').showModal();
 }
 

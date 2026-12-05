@@ -101,7 +101,7 @@ async function main(){
     assert.equal(copias.length, 1);
     assert.match(copias[0], /^inventario-\d{4}-\d{2}-\d{2}\.db$/);
     const respaldo = new DatabaseSync(path.join(DATOS, 'respaldos', copias[0]), { readOnly: true });
-    assert.equal(respaldo.prepare('SELECT COUNT(*) AS n FROM tiendas').get().n, 3);
+    assert.equal(respaldo.prepare('SELECT COUNT(*) AS n FROM tiendas').get().n, 4);
     respaldo.close();
     ok('al arrancar deja una copia de seguridad, y la copia se puede abrir');
 
@@ -122,10 +122,10 @@ async function main(){
 
     r = await dueno.get('/api/yo');
     assert.equal(r.datos.usuario.rol, 'dueno');
-    assert.deepEqual(r.datos.tiendas.map(t => t.nombre), ['Ivirgarzama', 'Chimoré', 'Entre Ríos']);
-    const [IVI, CHI, ENT] = r.datos.tiendas.map(t => t.id);
+    assert.deepEqual(r.datos.tiendas.map(t => t.nombre), ['Ivirgarzama', 'Chimoré', 'Entre Ríos', 'Shinahota']);
+    const [IVI, CHI, ENT, SHI] = r.datos.tiendas.map(t => t.id);
     assert.equal(r.datos.tiendaWeb, IVI);
-    ok('las tres tiendas están cargadas');
+    ok('las cuatro tiendas están cargadas');
 
     /* ── la tienda web manda en productos y precios ── */
     r = await dueno.get('/api/productos');
@@ -206,6 +206,24 @@ async function main(){
       { id: 5, name: 'platos HONDOS', cat: 'Cocina', price: 55, stock: 3 }, { id: 6, name: 'Mal cargado', cat: 'Cocina', price: 'gratis' }]);
     r = await dueno.get('/api/productos');
     ok('borrado de la web con mercadería: se sigue vendiendo; dado de baja que vuelve a la web: vuelve a venderse');
+
+    /* botón Eliminar: sin historial se borra; con historial se da de baja;
+       uno de la web no se elimina acá */
+    r = await dueno.post('/api/productos', { nombre: 'Cargado por error', precio: 5 });
+    const ERROR = r.datos.id;
+    r = await dueno.post('/api/productos/eliminar', { id: ERROR });
+    assert.equal(r.estado, 200); assert.equal(r.datos.borrado, true);
+    assert.equal((await dueno.get('/api/productos?inactivos=1')).datos.find(p => p.id === ERROR), undefined, 'sin historial: borrado de verdad');
+    r = await dueno.post('/api/productos/eliminar', { id: PLATOS });
+    assert.equal(r.estado, 400, 'uno de la web se borra en el panel, no acá');
+    r = await dueno.post('/api/productos', { nombre: 'Con historial', precio: 5 });
+    const HIST = r.datos.id;
+    await dueno.post('/api/stock', { tienda_id: IVI, items: [{ producto_id: HIST, cantidad: 3 }] });
+    r = await dueno.post('/api/productos/eliminar', { id: HIST });
+    assert.equal(r.datos.borrado, false); assert.equal(r.datos.dadoDeBaja, true);
+    const hist = (await dueno.get('/api/productos?inactivos=1')).datos.find(p => p.id === HIST);
+    assert.equal(hist.activo, 0, 'con historial: queda dado de baja, no borrado');
+    ok('el botón Eliminar borra lo que nunca se usó y da de baja lo que tiene historial');
 
     /* ── el inventario manda en el stock ── */
     assert.deepEqual(stockEnLaWeb().stock, {}, 'nada se contó todavía: la web sigue con sus números');
@@ -566,6 +584,61 @@ async function main(){
     assert.equal(r.datos.alertas.ajustes.length, 1, 'un traspaso no es un ajuste: no agrega alertas');
     ok('un traspaso baja en una tienda y sube en la otra, sin pasar por "ajuste"');
 
+    /* ── encargada de inventario: la mercadería de todas, nada de plata ── */
+    r = await dueno.post('/api/usuarios', { nombre: 'Rosa', usuario: 'rosa', clave: 'Inventario-2026', rol: 'encargado', tienda_id: CHI });
+    assert.equal(r.estado, 200, JSON.stringify(r.datos));
+    r = await dueno.get('/api/usuarios');
+    assert.equal(r.datos.find(u => u.usuario === 'rosa').tienda_id, null, 'la encargada no queda atada a una tienda');
+    const rosa = cliente();
+    r = await rosa.post('/api/login', { usuario: 'rosa', clave: 'Inventario-2026' });
+    assert.equal(r.estado, 200);
+    assert.match(r.cabeceras.get('set-cookie'), /Max-Age=43200/);
+    r = await rosa.get('/api/productos');
+    const focoRosa = r.datos.find(p => p.id === FOCO);
+    assert.ok(focoRosa.stock_tiendas, 've el stock de todas las tiendas');
+    assert.equal(focoRosa.costo, undefined, 'no ve el costo');
+    ok('la encargada de inventario entra y ve el stock de todas las tiendas, sin el costo');
+
+    r = await rosa.post('/api/entradas', { tienda_id: ENT, nota: 'Proveedor', items: [{ producto_id: FOCO, cantidad: 6 }] });
+    assert.equal(r.estado, 200, JSON.stringify(r.datos));
+    r = await rosa.post('/api/stock', { tienda_id: SHI, items: [{ producto_id: PILAS, cantidad: 8 }] });
+    assert.equal(r.estado, 200, JSON.stringify(r.datos));
+    assert.equal(r.datos.iniciales, 1);
+    r = await rosa.post('/api/transferencias', { origen: ENT, destino: SHI, items: [{ producto_id: FOCO, cantidad: 3 }] });
+    assert.equal(r.estado, 200, JSON.stringify(r.datos));
+    r = await rosa.get('/api/movimientos?tienda=' + SHI);
+    assert.equal(r.estado, 200);
+    assert.ok(r.datos.some(m => m.usuario === 'Rosa' && m.tipo === 'transferencia'), 'queda a su nombre');
+    ok('la encargada recibe, cuenta y pasa mercadería en cualquier tienda (Shinahota incluida)');
+
+    for (const [metodo, ruta, cuerpo] of [
+      ['post', '/api/ventas', { tienda_id: CHI, pago: 'efectivo', items: [{ producto_id: FOCO, cantidad: 1 }] }],
+      ['get', '/api/ventas'], ['post', '/api/ventas/anular', { id: 1, motivo: 'probando' }],
+      ['get', '/api/caja?tienda=' + CHI], ['post', '/api/caja/cerrar', { tienda_id: CHI, contado: '0' }],
+      ['post', '/api/gastos', { tienda_id: CHI, monto: '5', motivo: 'flete' }],
+      ['get', '/api/resumen'], ['get', '/api/reporte?desde=0&hasta=1000'],
+      ['get', '/api/usuarios'], ['post', '/api/usuarios', { nombre: 'Yo', usuario: 'yo2', clave: '12345678', rol: 'dueno' }],
+      ['post', '/api/productos', { nombre: 'Trucho', precio: 1 }],
+      ['post', '/api/productos/eliminar', { id: FOCO }], ['post', '/api/productos/importar', {}],
+      ['post', '/api/tiendas', { nombre: 'Villa Tunari' }]
+    ]){
+      r = await rosa[metodo](ruta, cuerpo);
+      assert.equal(r.estado, 403, 'encargada: ' + metodo + ' ' + ruta + ' tendría que dar 403 y dio ' + r.estado);
+    }
+    ok('la encargada no cobra, no ve caja ni ganancias, y no toca precios, usuarios ni tiendas');
+
+    /* ── tiendas nuevas ── */
+    r = await ana.post('/api/tiendas', { nombre: 'Villa Tunari' });
+    assert.equal(r.estado, 403);
+    r = await dueno.post('/api/tiendas', { nombre: 'shinahota ' });
+    assert.equal(r.estado, 409, 'no se repite el nombre, aunque cambien mayúsculas o espacios');
+    r = await dueno.post('/api/tiendas', { nombre: 'Villa Tunari' });
+    assert.equal(r.estado, 200, JSON.stringify(r.datos));
+    assert.deepEqual(r.datos.tiendas.map(t => t.nombre), ['Ivirgarzama', 'Chimoré', 'Entre Ríos', 'Shinahota', 'Villa Tunari']);
+    r = await dueno.post('/api/tiendas', { nombre: 'Villa Túnari' });
+    assert.equal(r.estado, 409, 'ni con tilde');
+    ok('el dueño agrega una tienda nueva; nadie más puede y el nombre no se repite');
+
     /* ── cada uno cambia su clave ── */
     r = await ana.post('/api/mi-clave', { actual: 'no-es-esta', nueva: 'Otra-Clave-2026' });
     assert.equal(r.estado, 403);
@@ -606,7 +679,7 @@ async function main(){
     vieja.close();
     const alDia = require('./db').abrir(carpetaVieja);
     assert.ok(alDia.prepare('PRAGMA table_info(ventas)').all().some(c => c.name === 'clave'));
-    assert.equal(alDia.prepare('PRAGMA user_version').get().user_version, 5);
+    assert.equal(alDia.prepare('PRAGMA user_version').get().user_version, 6);
     assert.equal(alDia.prepare('SELECT total FROM ventas').get().total, 500);
     alDia.close();
     ok('una base de la versión anterior se pone al día sola, sin perder las ventas');
@@ -633,6 +706,19 @@ async function main(){
     r = await dueno.post('/api/usuarios', { id: 1, nombre: 'Don Julio', rol: 'dueno', activo: false });
     assert.equal(r.estado, 400);
     ok('no se puede dejar el sistema sin dueño');
+
+    /* botón Eliminar de usuarios */
+    r = await dueno.post('/api/usuarios', { nombre: 'Prueba', usuario: 'prueba.borrar', clave: 'Clave-Prueba-1', rol: 'vendedor', tienda_id: CHI });
+    const NUEVA = r.datos.id;
+    r = await dueno.post('/api/usuarios/eliminar', { id: NUEVA });
+    assert.equal(r.estado, 200); assert.equal(r.datos.borrado, true, 'nunca trabajó: se borra');
+    assert.equal((await dueno.get('/api/usuarios')).datos.find(u => u.id === NUEVA), undefined);
+    r = await dueno.post('/api/usuarios/eliminar', { id: ANA });
+    assert.equal(r.estado, 200); assert.equal(r.datos.borrado, false, 'Ana ya vendió: no se borra');
+    assert.equal((await dueno.get('/api/usuarios')).datos.find(u => u.id === ANA).activo, 0);
+    r = await dueno.post('/api/usuarios/eliminar', { id: 1 });
+    assert.equal(r.estado, 400, 'nadie se elimina a sí mismo');
+    ok('Eliminar usuario: borra la cuenta que nunca trabajó, da de baja la que tiene ventas, y no deja borrarse a uno mismo');
 
     r = await dueno.post('/api/usuarios', { id: 1, nombre: 'Don Julio', rol: 'dueno', clave: 'Nueva-Clave-99' });
     assert.equal(r.estado, 200);
