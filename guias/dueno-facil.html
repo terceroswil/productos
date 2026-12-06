@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Guía fácil del dueño — Los Caseritos</title>
+<!--
+  Guía fácil del dueño (06/12/2026): una tarjeta por cosa que quiere hacer,
+  una foto del celular con un círculo rojo donde tocar, y tres pasos cortos.
+  Pensada para leer EN EL CELULAR.
+
+  Las fotos (img/g-*.jpg) salen de una copia de prueba con datos de mentira,
+  a 390×844 y doble resolución. La foto se recorta con --desde y --alto (en %
+  del alto de la foto) y cada círculo va con --x --y --w --h (% de la foto
+  entera, el centro y el tamaño del botón). Si cambia una pantalla, se cambia
+  la foto y, si el botón se movió, sus números.
+-->
+<style>
+  :root{
+    --tinta:#14211a; --suave:#56695f; --linea:#dbe6df; --fondo:#f3f8f5; --papel:#fff;
+    --verde:#12946a; --verde-claro:#e2f6ec; --ambar:#a85f00; --ambar-claro:#fff2d9; --rojo:#e0322b;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  body{margin:0;background:var(--fondo);color:var(--tinta);font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+    font-size:18px;line-height:1.45}
+  .hoja{max-width:520px;margin:0 auto;padding:14px 14px 40px}
+
+  .tapa{background:linear-gradient(135deg,#2fd08f,#12946a);color:#04140d;border-radius:20px;padding:20px 18px;margin-bottom:14px}
+  .tapa h1{margin:0 0 4px;font-size:1.55rem;line-height:1.15}
+  .tapa p{margin:0;font-size:1rem}
+
+  .dir{background:var(--papel);border:1px solid var(--linea);border-radius:16px;padding:12px 14px;margin-bottom:14px}
+  .dir div{padding:6px 0}
+  .dir div + div{border-top:1px solid var(--linea)}
+  .dir b{display:block;font-size:1.05rem;color:var(--verde)}
+  .dir span{display:block;color:var(--suave);font-size:.92rem}
+
+  /* índice: botones grandes para saltar a cada tarjeta */
+  .indice{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:18px}
+  .indice a{display:flex;align-items:center;gap:8px;background:var(--papel);border:1px solid var(--linea);border-radius:14px;
+    padding:10px 12px;color:var(--tinta);text-decoration:none;font-weight:600;font-size:.95rem;line-height:1.2}
+  .indice a .e{font-size:1.4rem}
+
+  .tarjeta{background:var(--papel);border:1px solid var(--linea);border-radius:20px;padding:16px 14px;margin-bottom:16px;scroll-margin-top:10px}
+  .tarjeta h2{margin:0 0 10px;font-size:1.3rem;line-height:1.2;display:flex;gap:10px;align-items:center}
+  .tarjeta h2 .n{flex:0 0 auto;width:36px;height:36px;border-radius:50%;background:var(--verde);color:#fff;display:grid;place-items:center;font-size:1.05rem}
+
+  ol.pasos{list-style:none;margin:12px 0 0;padding:0;counter-reset:p}
+  /* el número va colgado a la izquierda y el texto corre normal (con flex
+     cada negrita quedaba en su propia columna) */
+  ol.pasos li{counter-increment:p;position:relative;padding-left:38px;margin-bottom:10px;overflow-wrap:anywhere;min-height:28px}
+  ol.pasos li::before{content:counter(p);position:absolute;left:0;top:0;width:28px;height:28px;border-radius:50%;background:var(--rojo);color:#fff;
+    font-weight:800;font-size:.95rem;display:grid;place-items:center}
+  .boton{display:inline-block;background:#173a2c;color:#eaf5ee;border-radius:9px;padding:0 8px;font-weight:700;font-size:.92em;white-space:nowrap}
+
+  .ojo,.bien{border-radius:12px;padding:10px 12px;margin:10px 0 0;font-size:.95rem}
+  .ojo{background:var(--ambar-claro);border-left:5px solid var(--ambar)}
+  .bien{background:var(--verde-claro);border-left:5px solid var(--verde)}
+
+  /* ── la foto recortada, con los círculos rojos encima ── */
+  .foto{--desde:0;--alto:100;overflow:hidden;border-radius:16px;border:3px solid #1d2f26;background:#0a140f;max-width:330px;margin:6px auto 0}
+  .foto + .foto{margin-top:10px}
+  .lienzo{position:relative;
+    /* 2.1641 = 844 / 390: el alto de la foto en % de su ancho */
+    margin-top:calc(var(--desde) * -2.1641%);
+    margin-bottom:calc((var(--alto) + var(--desde) - 100) * 2.1641%)}
+  .lienzo img{display:block;width:100%;height:auto}
+  .toque{position:absolute;border:4px solid var(--rojo);border-radius:14px;box-shadow:0 0 0 3px #fff8,0 0 14px #e0322bcc;
+    left:calc((var(--x) - var(--w) / 2 - 2) * 1%);top:calc((var(--y) - var(--h) / 2 - 1) * 1%);
+    width:calc((var(--w) + 4) * 1%);height:calc((var(--h) + 2) * 1%);animation:latido 1.6s ease-in-out infinite}
+  .toque[data-n]::after{content:attr(data-n);position:absolute;right:-12px;top:-12px;width:26px;height:26px;border-radius:50%;
+    background:var(--rojo);color:#fff;font-weight:800;font-size:15px;display:grid;place-items:center;box-shadow:0 0 0 2px #fff}
+  /* los círculos que llegan al borde de la foto: el número adentro (a la
+     derecha) o afuera a la izquierda, para que no quede cortado */
+  .toque.dentro::after{right:6px;top:50%;transform:translateY(-50%)}
+  .toque.izq::after{right:auto;left:-14px}
+  @keyframes latido{50%{transform:scale(1.04)}}
+  @media (prefers-reduced-motion:reduce){.toque{animation:none}}
+  .pie-foto{text-align:center;color:var(--suave);font-size:.85rem;margin-top:6px}
+
+  .colores{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .colores span{border-radius:999px;padding:2px 10px;font-weight:700;font-size:.88rem;color:#fff}
+
+  .arriba{display:block;text-align:center;margin-top:12px;color:var(--verde);font-weight:700;text-decoration:none}
+  footer{color:var(--suave);font-size:.85rem;text-align:center;margin-top:20px}
+
+  @media print{
+    body{background:#fff;font-size:15px}
+    .tarjeta{break-inside:avoid}
+    .indice,.arriba{display:none}
+    .toque{animation:none}
+  }
+</style>
+</head>
+<body>
+<div class="hoja" id="inicio">
+
+  <header class="tapa">
+    <h1>Guía fácil del dueño</h1>
+    <p>Lo que más va a usar, paso a paso. Toque lo que quiere hacer.</p>
+  </header>
+
+  <section class="dir">
+    <div><b>loscaseritos.com/inventario</b><span>ventas, stock y usuarios</span></div>
+    <div><b>loscaseritos.com/panel</b><span>productos, fotos y precios</span></div>
+  </section>
+
+  <nav class="indice">
+    <a href="#entrar"><span class="e">🔐</span> Entrar</a>
+    <a href="#hoy"><span class="e">📊</span> Cuánto vendí hoy</a>
+    <a href="#stock"><span class="e">📦</span> Cuánto hay en cada pueblo</a>
+    <a href="#producto"><span class="e">🏷️</span> Poner un producto nuevo</a>
+    <a href="#usuario"><span class="e">👥</span> Crear vendedora o encargada</a>
+    <a href="#clave"><span class="e">🔑</span> Olvidé mi clave</a>
+  </nav>
+
+  <!-- 1 ─────────────────────────────────────────────── -->
+  <section class="tarjeta" id="entrar">
+    <h2><span class="n">1</span> Quiero entrar</h2>
+    <div class="foto" style="--desde:28;--alto:44">
+      <div class="lienzo">
+        <img src="img/g-entrar.jpg" alt="Pantalla para entrar al inventario" loading="lazy">
+        <i class="toque dentro" data-n="2" style="--x:50;--y:48.2;--w:74.9;--h:13"></i>
+        <i class="toque dentro" data-n="3" style="--x:50;--y:59.7;--w:74.9;--h:5.5"></i>
+      </div>
+    </div>
+    <ol class="pasos">
+      <li>Abra <b>loscaseritos.com/inventario</b> en el celular.</li>
+      <li>Escriba su <b>usuario</b> y su <b>clave</b>.</li>
+      <li>Toque <span class="boton">Entrar</span>.</li>
+    </ol>
+    <div class="bien">💡 Para no escribir la dirección cada vez: en el menú del navegador (⋮) toque <b>"Agregar a pantalla de inicio"</b>. Queda como una aplicación más.</div>
+    <div class="ojo">🤫 Su clave es solo suya. No la mande por WhatsApp ni la anote a la vista.</div>
+  </section>
+
+  <!-- 2 ─────────────────────────────────────────────── -->
+  <section class="tarjeta" id="hoy">
+    <h2><span class="n">2</span> Quiero ver cuánto vendí hoy</h2>
+    <div class="foto" style="--desde:0;--alto:74">
+      <div class="lienzo">
+        <img src="img/g-hoy.jpg" alt="Pantalla Hoy con lo vendido en cada tienda" loading="lazy">
+        <i class="toque" data-n="1" style="--x:12.1;--y:7.6;--w:19.1;--h:3.8"></i>
+        <i class="toque dentro" data-n="2" style="--x:50;--y:25.7;--w:94.9;--h:14.9"></i>
+      </div>
+    </div>
+    <ol class="pasos">
+      <li>Toque <span class="boton">📊 Hoy</span>.</li>
+      <li>Arriba, en verde: <b>lo vendido hoy en todas las tiendas juntas</b>.</li>
+      <li>Abajo, un cuadro por pueblo: <b>lo que vendió cada uno</b>.</li>
+    </ol>
+    <div class="bien"><b>Ef</b> = efectivo · <b>QR</b> = pago con QR. Toque <span class="boton">Actualizar</span> para ver lo último.</div>
+  </section>
+
+  <!-- 3 ─────────────────────────────────────────────── -->
+  <section class="tarjeta" id="stock">
+    <h2><span class="n">3</span> Quiero ver cuánto hay en cada pueblo</h2>
+    <div class="foto" style="--desde:0;--alto:74">
+      <div class="lienzo">
+        <img src="img/g-stock.jpg" alt="Pantalla Stock con un color por pueblo" loading="lazy">
+        <i class="toque" data-n="1" style="--x:49.9;--y:7.6;--w:21.4;--h:3.8"></i>
+        <i class="toque dentro" data-n="2" style="--x:50;--y:25.4;--w:94.4;--h:2.7"></i>
+      </div>
+    </div>
+    <ol class="pasos">
+      <li>Toque <span class="boton">📦 Stock</span>. Si no lo ve, deslice con el dedo los botones de arriba hacia la izquierda.</li>
+      <li>Cada pueblo tiene <b>su color</b>. Cada número es cuántos hay en ese pueblo.</li>
+      <li>La pastilla verde de la derecha es <b>el total</b> de todos los pueblos.</li>
+    </ol>
+    <div class="colores">
+      <span style="background:#12946a">Ivirgarzama</span><span style="background:#2b7fd9">Chimoré</span>
+      <span style="background:#c97a12">Entre Ríos</span><span style="background:#8f55d6">Shinahota</span>
+    </div>
+    <div class="bien">👆 Si el nombre de un producto está cortado, <b>tóquelo</b> y se ve entero.<br>
+      <b>–</b> = ese pueblo nunca tuvo ese producto. En <b>naranja</b> = queda poco.</div>
+  </section>
+
+  <!-- 4 ─────────────────────────────────────────────── -->
+  <section class="tarjeta" id="producto">
+    <h2><span class="n">4</span> Quiero poner un producto nuevo</h2>
+    <div class="foto" style="--desde:62;--alto:38">
+      <div class="lienzo">
+        <img src="img/g-panel.jpg" alt="Panel con la lista de productos" loading="lazy">
+        <i class="toque izq" data-n="2" style="--x:82.6;--y:95.1;--w:26.6;--h:5.9"></i>
+      </div>
+    </div>
+    <div class="foto" style="--desde:4;--alto:90">
+      <div class="lienzo">
+        <img src="img/g-producto-nuevo.jpg" alt="Formulario de producto nuevo" loading="lazy">
+        <i class="toque" data-n="3" style="--x:47.5;--y:87.8;--w:22;--h:4.9"></i>
+      </div>
+    </div>
+    <ol class="pasos">
+      <li>Abra <b>loscaseritos.com/panel</b> (el panel, no el inventario).</li>
+      <li>Toque <span class="boton">+ Nuevo</span>, abajo a la derecha.</li>
+      <li>Escriba el <b>nombre</b> y el <b>precio</b>, ponga las <b>fotos</b> y toque <span class="boton">Aceptar</span>.</li>
+    </ol>
+    <div class="bien">✅ Con <b>Aceptar</b> ya queda guardado: sale en la tienda y en el inventario de los 4 pueblos.</div>
+    <div class="ojo">📦 El <b>stock</b> no se pone acá: lo anota la encargada en el inventario cuando llega la mercadería.</div>
+  </section>
+
+  <!-- 5 ─────────────────────────────────────────────── -->
+  <section class="tarjeta" id="usuario">
+    <h2><span class="n">5</span> Quiero crear una vendedora o la encargada</h2>
+    <div class="foto" style="--desde:0;--alto:22">
+      <div class="lienzo">
+        <img src="img/g-usuarios.jpg" alt="Pantalla Usuarios" loading="lazy">
+        <i class="toque izq" data-n="1" style="--x:78.1;--y:7.6;--w:26.5;--h:3.8"></i>
+        <i class="toque dentro" data-n="2" style="--x:74.1;--y:16.9;--w:46.7;--h:4.5"></i>
+      </div>
+    </div>
+    <div class="foto" style="--desde:22;--alto:58">
+      <div class="lienzo">
+        <img src="img/g-usuario-nuevo.jpg" alt="Formulario de usuario nuevo" loading="lazy">
+        <i class="toque dentro" data-n="3" style="--x:50;--y:60.4;--w:79.5;--h:5"></i>
+        <i class="toque" style="--x:80.3;--y:73.2;--w:18.9;--h:4.5"></i>
+      </div>
+    </div>
+    <ol class="pasos">
+      <li>En el inventario, deslice los botones de arriba hasta el final y toque <span class="boton">👥 Usuarios</span>.</li>
+      <li>Toque <span class="boton">+ Nuevo usuario</span>.</li>
+      <li>Ponga su <b>nombre</b>, un <b>usuario</b> (una palabra, ej.: <i>maria</i>) y una <b>clave</b>. En <b>Rol</b> elija y toque <span class="boton">Guardar</span>:</li>
+    </ol>
+    <div class="bien">
+      <b>Vendedor</b> → cobra en <b>una</b> tienda (elija cuál).<br>
+      <b>Encargado de inventario</b> → recibe, cuenta y pasa mercadería en <b>todas</b> las tiendas. No cobra ni ve la plata.
+    </div>
+    <div class="ojo">🤝 Dele el usuario y la clave <b>en persona</b>. Si una persona deja de trabajar: <span class="boton">Editar</span> y quite la marca de <b>"Puede entrar"</b>.</div>
+  </section>
+
+  <!-- 6 ─────────────────────────────────────────────── -->
+  <section class="tarjeta" id="clave">
+    <h2><span class="n">6</span> Olvidé mi clave</h2>
+    <ol class="pasos">
+      <li><b>No se preocupe:</b> no se pierde nada, ni ventas ni productos.</li>
+      <li>Avísele a <b>quien le instaló el sistema</b>. Desde su computadora le pone una clave nueva en un minuto (también le puede cambiar el usuario).</li>
+      <li>Entre con la clave nueva y, si quiere, cámbiela por una suya con la llave <span class="boton">🔑</span> de arriba.</li>
+    </ol>
+    <div class="bien">🔑 <b>¿Una vendedora olvidó la suya?</b> Esa se la cambia usted: <span class="boton">👥 Usuarios</span> → <span class="boton">Editar</span> → escriba una clave nueva → <span class="boton">Guardar</span>.</div>
+    <div class="ojo">Nadie puede <b>ver</b> una clave, ni siquiera el técnico: solo se puede poner una nueva.</div>
+  </section>
+
+  <a class="arriba" href="#inicio">↑ Volver arriba</a>
+  <footer>Los Caseritos · Guía fácil del dueño · diciembre 2026<br>Las fotos son de una tienda de prueba, con números de mentira.</footer>
+</div>
+</body>
+</html>

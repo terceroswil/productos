@@ -196,7 +196,6 @@
   .btn-ghost:hover{border-color:var(--green)}
   .hero-card{background:var(--grad-hero);border-radius:var(--radius-lg);
     padding:32px;color:#eafff3;box-shadow:var(--shadow-hover);position:relative;overflow:hidden}
-  .hero-card::after{content:"🧺";position:absolute;right:-8px;bottom:-14px;font-size:7rem;opacity:.14;transform:rotate(-12deg)}
   .hero-card h3{margin:0 0 6px;font-family:var(--f-display);font-size:1.4rem}
   .hero-stats{display:flex;gap:22px;margin-top:22px}
   .hero-stats div{flex:1}
@@ -291,6 +290,43 @@
   .add:hover{filter:brightness(1.06)}
   .add:active{transform:scale(.95)}
   .add:disabled{background:var(--surface-2);color:var(--ink-soft);cursor:not-allowed}
+
+  /* ── En la computadora (06/12/2026): que los productos se vean apenas se
+     abre la página. En una laptop 1366×768 el primer producto empezaba a
+     776 px y no se veía ninguno sin bajar; ahora a ~550. Portada más baja,
+     contenido hasta 1400 px, 5 por fila y la descripción en 2 líneas (la
+     entera está en la ficha). El celular no pasa por acá (≤920 px). ── */
+  @media (min-width:921px){
+    .wrap{max-width:1400px}
+    .hero-inner{grid-template-columns:1.25fr .75fr;gap:30px;padding-block:14px}
+    /* "Envíos a todo el trópico": el cuadro de la derecha ya dice los pueblos */
+    .hero-inner > div:first-child > .pill{display:none}
+    .hero h1{font-size:clamp(1.7rem,2.3vw,2.2rem);margin:0 0 6px}
+    /* más ancho: el párrafo en 2 líneas y no en 3 */
+    .hero p{font-size:.98rem;margin:0 0 10px;max-width:64ch}
+    .hero .btn{padding:10px 20px}
+    .hero-card{padding:14px 22px}
+    .hero-card h3{font-size:1.05rem;margin-top:8px!important}   /* el h3 trae margin-top en línea */
+    .hero-card p{font-size:.9rem}
+    .hero-stats{margin-top:8px;gap:16px}
+    .hero-stats b{font-size:1.05rem}
+    .cats{padding:12px 0 0}
+    .chip{padding:8px 16px}
+    /* "Catálogo · 10 productos" y Ordenar/Precio en UNA fila: el main pasa a
+       flex y todo lo demás sigue ocupando el ancho entero */
+    main.wrap{display:flex;flex-wrap:wrap;align-items:center;column-gap:16px}
+    main.wrap > *{flex:0 0 100%;min-width:0}
+    main.wrap > .section-head{flex:0 0 auto;padding:12px 0 0;gap:12px}
+    main.wrap > .barra-orden{flex:1 1 auto;justify-content:flex-end;padding:12px 0 0}
+    .section-head h2{font-size:1.35rem}
+    .grid{gap:18px;padding:12px 0 60px}
+    .card-body{padding:12px 14px 14px;gap:5px}
+    /* flex:none y el precio con margin-top:auto: con flex:1 la caja crecía y
+       el line-clamp dejaba ver la tercera línea igual */
+    .card .desc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;flex:none}
+    .price-row{margin-top:auto;padding-top:6px}
+  }
+  @media (min-width:1200px){ .grid{grid-template-columns:repeat(5,1fr)} }
 
   /* Esqueleto de carga */
   .sk{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius-lg);overflow:hidden}
@@ -768,9 +804,10 @@
       <h3 style="margin-top:12px" id="heroOferta">Ollas, licuadoras y más en oferta</h3>
       <p style="opacity:.9;margin:6px 0 0">Pago contra entrega o QR. Sin complicaciones.</p>
       <div class="hero-stats">
-        <div><b id="statCount">—</b><span>Productos</span></div>
-        <div><b>24h</b><span>Entrega local</span></div>
-        <div><b>100%</b><span>Garantía</span></div>
+        <!-- Lo que se cumple siempre. Antes decía "100% Garantía", que no se da en todo. -->
+        <div><b id="statPueblos">6 pueblos</b><span>con envío</span></div>
+        <div><b>Al recibir</b><span>pagás en efectivo</span></div>
+        <div><b>QR</b><span>también aceptamos</span></div>
       </div>
     </div>
     <!-- solo en celular: ofertas y chat comparten una fila para no gastar dos -->
@@ -1061,7 +1098,9 @@ function limpiarCarritoHuerfano(){
 
 function pintarTextosFijos(){
   const t=CFG.tienda||{};
-  $('statCount').textContent=products.length+"+";
+  /* los pueblos con envío, del catálogo; 'Otro pueblo…' suma un + */
+  const nombrados=envios.filter(e=>!/^otro/i.test(e.pueblo||''));
+  if(nombrados.length) $('statPueblos').textContent=nombrados.length+(nombrados.length<envios.length?'+':'')+' pueblos';
   const enOferta=products.filter(esOferta);
   const maxDesc=Math.max(0,...enOferta.map(p=>pctDesc(p)));
   if(maxDesc>0){
@@ -1278,7 +1317,7 @@ function render(){
       ' onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();openProduct('+p.id+')}"'+
       ' aria-label="Ver '+esc(p.name)+'">'+
       '<div class="thumb con-fondo">'+
-        (p.nuevo&&!sinStock?'<span class="tag nuevo">Nuevo</span>':(esOferta(p)?'<span class="tag">-'+pctDesc(p)+'%</span>':''))+
+        (esOferta(p)?'<span class="tag">-'+pctDesc(p)+'%</span>':(p.nuevo&&!sinStock?'<span class="tag nuevo">Nuevo</span>':''))+
         (pocos?'<span class="tag-stock">¡Últimas '+Number(p.stock)+'!</span>':'')+
         '<img src="'+esc(p.img&&p.img[0]||'')+'" alt="'+esc(p.name)+'" loading="lazy" decoding="async" width="400" height="400"'+
           ' onload="fotoLista(this)" onerror="imgFalla(this,'+p.id+')">'+

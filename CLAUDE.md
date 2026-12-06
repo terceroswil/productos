@@ -170,6 +170,32 @@ uno solo, no los tres para siempre.
 - Queda: en el celular la tarjeta es 4:3 y un volante 4:3 la llena justo, así
   que la etiqueta "Nuevo" tapa la esquina de arriba del volante.
 
+## La tienda en la computadora (06/12/2026)
+- Un solo bloque `@media (min-width:921px)` en `tienda-publicada.html`; el
+  celular no pasa por ahí. En una laptop 1366×768 el primer producto empezaba
+  a 776 px (no se veía ninguno sin bajar); ahora a 388.
+- Contenido hasta 1400 px, **5 por fila desde 1200 px**, descripción de la
+  tarjeta en 2 líneas (`-webkit-line-clamp`). ⚠️ La `.desc` lleva `flex:none`
+  y el precio `margin-top:auto`: con `flex:1` la caja crecía y el clamp dejaba
+  ver la tercera línea igual.
+- "Catálogo · N productos" y Ordenar/Precio van en UNA fila: en PC el
+  `main.wrap` es flex y todos sus hijos van al 100% salvo esos dos.
+- Sin la pill "Envíos a todo el trópico" en PC; las cifras del cuadro de
+  oferta son "N pueblos con envío · Al recibir · QR" (`statPueblos`, sale de
+  `envios`; "Otro pueblo…" suma un +). Antes decía "100% Garantía".
+- **La etiqueta de la tarjeta muestra el descuento ("-36%") antes que
+  "Nuevo"**: el comerciante marca todo como nuevo y el descuento no se veía.
+- Fotos de comparación: se sacan con Edge sin ventana (CDP), no con el panel
+  de vista previa, que achica la imagen.
+
+## Guías (06/12/2026)
+- `guias/dueno-facil.html`: guía FÁCIL del dueño para el celular, una tarjeta
+  por tarea, foto con círculos rojos (`--x --y --w --h` en % de la foto) y 3
+  pasos. Fotos `guias/img/g-*.jpg` de una copia de prueba con datos de mentira.
+- `guias/guia-facil-dueno-para-enviar.html`: la MISMA con las fotos adentro
+  (base64), para mandar por WhatsApp. Se arma desde la otra; no editarla a mano.
+- En internet las guías piden haber entrado al panel (`PRIVADO` en `worker.js`).
+
 ## ⚠️ Gotchas
 - **Regla del WhatsApp**: desde el 13/10/2026 `contacto.enlaceDirectoWhatsapp` está en
   **`false`** y `telegram`/`messenger` van **vacíos**: lo pidió el dueño de la PC, el
