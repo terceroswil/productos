@@ -192,7 +192,7 @@ uno solo, no los tres para siempre.
 - `guias/dueno-facil.html`: guía FÁCIL del dueño para el celular, una tarjeta
   por tarea, foto con círculos rojos (`--x --y --w --h` en % de la foto) y 3
   pasos. Fotos `guias/img/g-*.jpg` de una copia de prueba con datos de mentira.
-- `guias/guia-facil-dueno-para-enviar.html`: la MISMA con las fotos adentro
+- `guias/guia-caseritos.html`: la MISMA con las fotos adentro
   (base64), para mandar por WhatsApp. Se arma desde la otra; no editarla a mano.
 - En internet las guías piden haber entrado al panel (`PRIVADO` en `worker.js`).
 
