@@ -1143,6 +1143,15 @@
     return nombre.length > 9 ? nombre.slice(0, 6) + '.' : nombre;
   }
 
+  /* Cada tienda tiene su color (05/12/2026), el mismo en Stock y en
+     Movimientos: Ivirgarzama verde, Chimoré azul, Entre Ríos naranja,
+     Shinahota violeta. Va por el ORDEN de la tienda, así una tienda nueva
+     toma el siguiente color sin tocar nada (estilos.css define 6). */
+  function colorTienda(id) {
+    const i = estado.tiendas.findIndex(t => t.id === id);
+    return i < 0 ? '' : ` data-c="${i % 6}"`;
+  }
+
   function renderStock() {
     const contenedor = $('stock-tabla');
     const soloProblemas = $('stock-problemas').checked;
@@ -1167,7 +1176,7 @@
           <tr>
             <th class="c-prod">Producto</th>
             <th class="c-cat">Categoría</th>
-            ${estado.tiendas.map(t => `<th class="num c-tienda${t.id === estado.tiendaActual ? ' aca' : ''}" data-t="${escapeHTML(nombreCorto(t.nombre))}"><span class="si-ancho">${escapeHTML(t.nombre)}${t.id === estado.tiendaWeb ? ' 🌐' : ''}</span></th>`).join('')}
+            ${estado.tiendas.map(t => `<th class="num c-tienda${t.id === estado.tiendaActual ? ' aca' : ''}"${colorTienda(t.id)} data-t="${escapeHTML(nombreCorto(t.nombre))}"><span class="si-ancho">${escapeHTML(t.nombre)}${t.id === estado.tiendaWeb ? ' 🌐' : ''}</span></th>`).join('')}
             <th class="num c-tienda c-total" data-t="Total"><span class="si-ancho">TOTAL</span></th>
           </tr>
         </thead>
@@ -1194,12 +1203,12 @@
         const corto = escapeHTML(nombreCorto(t.nombre));
         const aca = t.id === estado.tiendaActual ? ' aca' : '';
         if (s === undefined) {
-          html += `<td class="num suave c-tienda${aca}" data-t="${corto}" title="Nunca tuvo este producto">–</td>`;
+          html += `<td class="num suave c-tienda${aca}"${colorTienda(t.id)} data-t="${corto}" title="Nunca tuvo este producto">–</td>`;
           return;
         }
         totalStock += s;
         const clase = s < 0 ? 'neg' : tieneProblema(p, s) ? 'bajo' : '';
-        html += `<td class="num ${clase} c-tienda${aca}" data-t="${corto}"><b>${s}</b></td>`;
+        html += `<td class="num ${clase} c-tienda${aca}"${colorTienda(t.id)} data-t="${corto}"><b>${s}</b></td>`;
       });
 
       html += `<td class="num pos c-tienda c-total" data-t="Total"><b>${totalStock}</b></td></tr>`;
@@ -1570,7 +1579,7 @@
         else if (m.tipo === 'transferencia') tagClase += ' azul';
 
         html += `
-          <tr>
+          <tr${colorTienda(m.tienda_id)}>
             <td class="chico suave c-fecha">${fechaHora(m.fecha)}</td>
             <td class="c-tienda"><b>${escapeHTML(m.tienda)}</b></td>
             <td class="c-prod">${escapeHTML(m.producto)}</td>

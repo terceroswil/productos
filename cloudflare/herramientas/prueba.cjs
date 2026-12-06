@@ -347,6 +347,41 @@ async function arrancar(){
     assert.equal((await dueno.get('/inventario/api/yo')).status, 200);
   });
 
+  await caso('CAMBIAR-CLAVES opción 3: el dueño olvidado recupera la entrada con usuario y clave nuevos', async () => {
+    const acceso = (metodo, cuerpo, clave = CARGA) => extrano.pedir(metodo, '/__acceso', cuerpo, { Authorization: 'Bearer ' + clave });
+    /* sin la clave de carga, la ruta no existe */
+    assert.equal((await extrano.get('/__acceso')).status, 404);
+    assert.equal((await acceso('GET', undefined, 'x'.repeat(64))).status, 404);
+    let r = await acceso('GET');
+    assert.equal(r.status, 200);
+    assert.ok(!r.texto.includes('clave_hash'), 'la lista no lleva los resúmenes de las claves');
+    /* lo que no tiene que pasar */
+    assert.equal((await acceso('POST', { id: 1, usuario: 'rosa' })).status, 409, 'un usuario que ya existe');
+    assert.equal((await acceso('POST', { id: 1, clave_hash: 'Mango-Canasta-7' })).status, 400, 'una clave suelta, no un resumen');
+    assert.equal((await acceso('POST', { id: 99, usuario: 'nadie' })).status, 404);
+    assert.equal((await acceso('POST', { id: 1 })).status, 400);
+
+    /* la herramienta de verdad, contestando como en el teclado */
+    const salida = execFileSync(process.execPath, [path.join(__dirname, '..', '..', 'herramientas', 'cambiar-clave.cjs'), '--nube', BASE], {
+      env: Object.assign({}, process.env, { CARGA_SECRETO: CARGA }),
+      input: ['3', '1', 'DonJulio', 'Clave-Nueva-2026', 'Clave-Nueva-2026', 's', ''].join('\n'), encoding: 'utf8' });
+    assert.ok(salida.includes('✔ Listo') && salida.includes('"donjulio"'), salida);
+    assert.ok(!salida.includes('Clave-Nueva-2026'), 'la clave no se muestra en pantalla');
+
+    assert.equal((await dueno.get('/inventario/api/yo')).status, 401, 'la sesión abierta del dueño se cortó');
+    const x = new Navegador();
+    assert.equal((await x.post('/inventario/api/login', { usuario: 'julio', clave: 'Mango-Canasta-7' })).status, 401, 'lo viejo ya no entra');
+    r = await x.post('/inventario/api/login', { usuario: 'donjulio', clave: 'Clave-Nueva-2026' });
+    assert.equal(r.status, 200, r.texto);
+    assert.equal((await x.get('/inventario/api/yo')).json.usuario.rol, 'dueno');
+    /* rosa no se tocó */
+    assert.equal((await new Navegador().post('/inventario/api/login', { usuario: 'rosa', clave: 'Papaya-Rio-22' })).status, 200);
+
+    /* se deja como estaba, para la prueba que sigue */
+    r = await acceso('POST', { id: 1, usuario: 'julio', clave_hash: seg.hashClave('Mango-Canasta-7') });
+    assert.equal(r.status, 200, r.texto);
+  });
+
   await caso('después de 6 intentos fallidos, bloquea', async () => {
     const x = new Navegador();
     let r;

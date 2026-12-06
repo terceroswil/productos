@@ -86,6 +86,11 @@ tr:last-child td{border-bottom:none}
 .neg{color:var(--coral);font-weight:800}
 .bajo{color:var(--amber);font-weight:800}
 .pos{color:var(--green)}
+/* El color de cada tienda, por orden (colorTienda() en app.js pone data-c).
+   Se usa en Stock y Movimientos; en la computadora solo pinta los nombres. */
+[data-c="0"]{--c:#2fd08f} [data-c="1"]{--c:#5aa9ff} [data-c="2"]{--c:#ffb056}
+[data-c="3"]{--c:#c58bff} [data-c="4"]{--c:#ff7ab6} [data-c="5"]{--c:#4dd8e0}
+.tabla-stock th.c-tienda[data-c],.tabla-mov tr[data-c] .c-tienda b{color:var(--c)}
 .etiqueta{display:inline-block;font-size:.72rem;font-weight:800;padding:2px 8px;border-radius:999px;background:var(--surface-2);color:var(--ink-soft)}
 .etiqueta.roja{background:color-mix(in srgb,var(--coral) 22%,transparent);color:var(--coral)}
 .etiqueta.ambar{background:color-mix(in srgb,var(--amber) 22%,transparent);color:var(--amber)}
@@ -275,32 +280,49 @@ dialog .error:not(:empty){background:color-mix(in srgb,var(--coral) 16%,transpar
   #stock-tabla{overflow:visible}
   .tabla-stock,.tabla-stock tbody,.tabla-stock thead{display:block}
   .tabla-stock thead{position:sticky;top:var(--cab,0px);z-index:5;background:var(--surface-2);border-radius:14px 14px 0 0}
-  .tabla-stock tr{display:flex;flex-wrap:wrap;padding:6px 10px;border-bottom:1px solid var(--line)}
-  .tabla-stock thead tr{padding:5px 10px}
-  .tabla-stock tbody tr:last-child{border-bottom:none}
+  /* Sin raya entre productos: los cuadritos ya separan una fila de otra
+     (lo pidió el dueño de la PC el 05/12/2026: el espacio es lo primero) */
+  .tabla-stock tr{display:flex;flex-wrap:wrap;padding:2px 8px}
+  .tabla-stock thead tr{padding:4px 8px 3px;border-bottom:1px solid var(--line)}
+  .tabla-stock tbody tr:first-child{padding-top:4px}
   .tabla-stock th,.tabla-stock td{padding:0;border:none}
-  .tabla-stock .c-prod{flex:0 0 100%;line-height:1.3}
+  /* el nombre en letra normal y más chica: en negrita y grande se comía la fila */
+  .tabla-stock .c-prod{flex:0 0 100%;line-height:1.2;font-size:.84rem;margin-bottom:1px}
+  .tabla-stock .c-prod b{font-weight:500}
   .tabla-stock .c-prod .chico{display:none}
   .tabla-stock tr.abierto .c-prod .chico{display:block}
   .tabla-stock thead .c-prod,.tabla-stock .c-cat{display:none}
   /* ⚠️ base 40px y no 0: con base 0 las tiendas "entraban" en el renglón del
      nombre con ancho cero (cero siempre entra) y solo el Total bajaba. */
-  .tabla-stock .c-tienda{flex:1 1 40px;min-width:0;text-align:center;font-size:.95rem;line-height:1.35}
-  .tabla-stock th.c-tienda::before{content:attr(data-t);font-size:.62rem;letter-spacing:.02em;
+  .tabla-stock .c-tienda{flex:1 1 40px;min-width:0;text-align:center;font-size:.86rem;line-height:1.2}
+  .tabla-stock th.c-tienda::before{content:attr(data-t);font-size:.62rem;letter-spacing:.02em;font-weight:700;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
-  .tabla-stock .c-total{border-left:1px solid var(--line)}
-  /* la tienda elegida arriba, resaltada en su columna */
-  .tabla-stock .aca{background:color-mix(in srgb,var(--green) 12%,transparent);border-radius:6px}
-  .tabla-stock th.aca{color:var(--green)}
+  /* cada tienda con su color (data-c lo pone colorTienda() en app.js):
+     el nombre arriba subrayado, y cada número en un cuadrito fino */
+  .tabla-stock th.c-tienda[data-c]{color:var(--c);border-bottom:2px solid var(--c);margin:0 2px;padding-bottom:1px}
+  .tabla-stock th.c-total{color:var(--ink);border-bottom:2px solid var(--ink);margin:0 2px;padding-bottom:1px}
+  .tabla-stock td.c-tienda[data-c]{margin:0 2px;border-radius:6px;border:1px solid color-mix(in srgb,var(--c) 40%,transparent)}
+  .tabla-stock td.c-tienda[data-c] b{color:var(--c)}
+  .tabla-stock td.c-tienda.suave[data-c]{border-color:color-mix(in srgb,var(--ink) 9%,transparent)}
+  /* los avisos le ganan al color de la tienda */
+  .tabla-stock td.c-tienda.bajo[data-c]{border-color:var(--amber)} .tabla-stock td.bajo b{color:var(--amber)}
+  .tabla-stock td.c-tienda.neg[data-c]{border-color:var(--coral)} .tabla-stock td.neg b{color:var(--coral)}
+  .tabla-stock td.c-total{margin:0 2px}
+  .tabla-stock td.c-total b{display:inline-block;min-width:36px;background:var(--green);color:#06281b;border-radius:999px;padding:0 8px}
+  /* la tienda elegida arriba: su cuadrito relleno con su color */
+  .tabla-stock .aca[data-c]{border-radius:6px 6px 0 0}
+  .tabla-stock td.aca[data-c]{border-radius:6px}
+  .tabla-stock .aca[data-c]{background:color-mix(in srgb,var(--c) 16%,transparent)}
 
   /* ── Movimientos: dos renglones. Arriba producto y cantidad; abajo
      tienda · tipo · quién · cuándo. La nota, al tocar. ── */
   .tabla-mov,.tabla-mov tbody{display:block}
   .tabla-mov thead{display:none}
-  .tabla-mov tr{display:flex;flex-wrap:wrap;align-items:center;gap:1px 7px;padding:6px 10px;border-bottom:1px solid var(--line)}
+  .tabla-mov tr{display:flex;flex-wrap:wrap;align-items:center;gap:1px 7px;padding:4px 8px 4px 7px;border-bottom:1px solid var(--line)}
+  .tabla-mov tr[data-c]{border-left:3px solid var(--c)}
   .tabla-mov tr:last-child{border-bottom:none}
   .tabla-mov td{padding:0;border:none}
-  .tabla-mov .c-prod{order:1;flex:1 1 0;min-width:0;font-weight:600;line-height:1.3}
+  .tabla-mov .c-prod{order:1;flex:1 1 0;min-width:0;font-weight:500;font-size:.84rem;line-height:1.2}
   .tabla-mov .c-cant{order:2;font-size:1rem}
   /* un elemento invisible de ancho completo fuerza el salto al segundo renglón */
   .tabla-mov tr::after{content:'';flex-basis:100%;height:0;order:3}

@@ -310,6 +310,32 @@ function cambiarMiClave(db, actor, d){
   return actor.id;
 }
 
+/* La puerta de atrás para una clave o un usuario olvidados, sobre todo los
+   del DUEÑO: nadie más que él cambia claves desde la pantalla, así que si
+   se olvida la suya no hay quién se la cambie. NO tiene actor: la llaman
+   solo herramientas/cambiar-clave.cjs (en la PC, con la base en la mano) y
+   la ruta /__acceso de Cloudflare (con CARGA_SECRETO, que vive solo en la
+   PC). Recibe el RESUMEN de la clave, no la clave: así la clave no sale de
+   la computadora donde se escribe. Corta las sesiones abiertas. */
+const RE_RESUMEN_CLAVE = /^s1\.[0-9a-f]{32}\.[0-9a-f]{64,256}$/;
+
+function cambiarAcceso(db, d){
+  const id = entero(d.id, 1, 1e9, 'El usuario');
+  const usuario = d.usuario ? validarNombreUsuario(d.usuario) : null;
+  const resumen = d.clave_hash ? String(d.clave_hash) : null;
+  if (resumen && !RE_RESUMEN_CLAVE.test(resumen)) falla('El resumen de la clave no tiene el formato esperado');
+  if (!usuario && !resumen) falla('No hay nada que cambiar');
+  try {
+    return enTransaccion(db, () => {
+      const u = db.prepare('SELECT * FROM usuarios WHERE id = ?').get(id);
+      if (!u) falla('Ese usuario no existe', 404);
+      db.prepare('UPDATE usuarios SET usuario = ?, clave_hash = ?, version_sesion = version_sesion + 1 WHERE id = ?')
+        .run(usuario || u.usuario, resumen || u.clave_hash, id);
+      return { id, antes: u.usuario, usuario: usuario || u.usuario, claveCambiada: !!resumen };
+    });
+  } catch (e) { throw traducirError(e); }
+}
+
 /* ─────────────────────────── productos ─────────────────────────── */
 
 /* Stock de todos los productos en todas las tiendas, en una sola consulta.
@@ -1263,6 +1289,6 @@ module.exports = {
   listarProductos, guardarProducto, eliminarProducto, sincronizarCatalogo, stockParaLaWeb,
   registrarVenta, anularVenta, listarVentas, registrarEntrada, establecerStock,
   listarMovimientos, resumenHoy,
-  estadoDeCaja, cerrarCaja, listarCierres, reporte, cambiarMiClave,
+  estadoDeCaja, cerrarCaja, listarCierres, reporte, cambiarMiClave, cambiarAcceso,
   registrarGasto, transferir
 };

@@ -12,15 +12,26 @@
         Un solo usuario. Vive en el archivo .env (PANEL_USUARIO y
         PANEL_CLAVE_HASH). Hay que reiniciar INICIAR.bat para que valga.
 
-     2. El INVENTARIO (loscaseritos.com/inventario)
-        Varios usuarios, en data/inventario/inventario.db. Vale en el
-        momento, sin reiniciar, y cierra las sesiones abiertas de ESE
-        usuario. Sirve sobre todo para el dueño: a una vendedora el dueño
-        le cambia la clave desde la pestaña Usuarios.
+     2. El INVENTARIO DE ESTA PC (data/inventario/inventario.db)
+        La copia local. Desde el 15/10/2026 la de verdad es la de la nube.
+
+     3. El INVENTARIO EN INTERNET (loscaseritos.com/inventario)
+        Usuario, clave o los dos. Sirve sobre todo para el DUEÑO: a los
+        demás él les cambia la clave desde Usuarios, pero la suya, si se
+        la olvida, no se la puede cambiar nadie desde la web. Va por la
+        ruta /__acceso de la nube con la clave de carga
+        (cloudflare/.carga-secreto, la misma de BAJAR-RESPALDO.bat), y
+        manda el RESUMEN de la clave, no la clave.
+        La web no deja cambiar el nombre de usuario de nadie: se cambia acá.
+
+   2 y 3 valen en el momento, sin reiniciar, y cierran las sesiones
+   abiertas de ESE usuario.
 
    ⚠️ Solo funciona sentado en esta computadora: no hay forma de
-   llamarla desde internet (serve.js no sirve ningún .cjs). Quien puede
-   correr esto ya tiene los archivos en la mano.
+   llamarla desde internet (serve.js no sirve ningún .cjs, y la opción 3
+   necesita .carga-secreto, que no sale de esta PC).
+
+   Para probar: --env, --db y --nube URL (con CARGA_SECRETO en el entorno).
 
    La clave se escribe acá, en la ventana, y no queda en ningún lado más
    que su resumen. No pasarla por chat ni anotarla en un archivo.
@@ -139,41 +150,106 @@ async function clavePanel(){
   console.log('      y abrí INICIAR.bat de nuevo.');
 }
 
-/* ─────────────────────────── 2. el inventario ─────────────────────────── */
+/* ─────────────────────────── 2 y 3. el inventario ───────────────────────────
+   El mismo recorrido para la base de la PC (2) y para la nube (3): elegir a
+   la persona, y cambiarle el usuario, la clave o los dos. Lo que cambia es
+   solo de dónde salen los usuarios y adónde va el cambio. La clave se
+   convierte en resumen ACÁ: a la nube nunca viaja la clave. */
+
+const NOMBRE_ROL = { dueno: 'Dueño', encargado: 'Encargado de inventario', vendedor: 'Vendedor' };
+const RE_USUARIO = /^[a-z0-9._-]{3,30}$/;
+
+async function cambiarUnUsuario(titulo, usuarios, aplicar){
+  if (!usuarios.length){ console.log('\n  Todavía no hay usuarios.'); return; }
+  console.log('\n  ' + titulo);
+  console.log('  Estos son los usuarios. Lo que se escribe para entrar es la primera columna:\n');
+  usuarios.forEach((u, i) => {
+    const rol = u.rol === 'vendedor' ? 'Vendedor de ' + (u.tienda || '?') : (NOMBRE_ROL[u.rol] || u.rol);
+    console.log('    ' + String(i + 1).padStart(2) + '. ' + u.usuario.padEnd(20) + rol.padEnd(26) +
+                u.nombre + (u.activo ? '' : '   (dado de baja)'));
+  });
+  const u = usuarios[Number(await preguntar('\n  ¿A quién? (número, o Enter para nadie): ')) - 1];
+  if (!u){ console.log('  No se cambió nada.'); return; }
+
+  console.log('\n  ' + u.nombre + ' entra hoy como "' + u.usuario + '".');
+  let usuario = (await preguntar('  Usuario nuevo (Enter para dejar "' + u.usuario + '"): ')).toLowerCase();
+  if (usuario === u.usuario) usuario = '';
+  if (usuario && !RE_USUARIO.test(usuario)){
+    console.log('  ✗ El usuario va de 3 a 30 caracteres: letras sin tilde, números, punto o guion. No se cambió nada.');
+    return;
+  }
+  if (usuario && usuarios.some(x => x.usuario === usuario)){
+    console.log('  ✗ "' + usuario + '" ya lo usa otra persona. No se cambió nada.');
+    return;
+  }
+
+  let clave = '';
+  for (;;){
+    clave = await preguntarClave('  Clave nueva (8 caracteres o más, Enter para dejar la misma): ');
+    if (!clave) break;
+    if (clave.length < 8){ console.log('  ✗ Es muy corta.\n'); if (colaDeRespuestas) return; continue; }
+    if (clave !== await preguntarClave('  Escribila otra vez: ')){ console.log('  ✗ No coinciden.\n'); if (colaDeRespuestas) return; continue; }
+    break;
+  }
+  if (!usuario && !clave){ console.log('  No se cambió nada.'); return; }
+
+  const que = [usuario && 'el usuario pasa a ser "' + usuario + '"', clave && 'clave nueva'].filter(Boolean).join(' y ');
+  const ok = (await preguntar('\n  ' + u.nombre + ': ' + que + '. ¿Confirma? (s/n): ')).toLowerCase();
+  if (ok !== 's' && ok !== 'si' && ok !== 'sí'){ console.log('  No se cambió nada.'); return; }
+
+  const r = await aplicar({ id: u.id, usuario: usuario || undefined, clave_hash: clave ? seg.hashClave(clave) : undefined });
+  console.log('\n  ✔ Listo. ' + u.nombre + ' entra ahora con el usuario "' + r.usuario + '"' +
+              (r.claveCambiada ? ' y la clave nueva.' : ' y la misma clave de antes.'));
+  console.log('     Vale desde ya. Si tenía el inventario abierto en algún lado, va a tener que entrar de nuevo.');
+}
 
 async function claveInventario(){
   if (!fs.existsSync(BASE)){ console.log('\n  ✗ Todavía no existe la base del inventario (' + BASE + ').'); return; }
   const { DatabaseSync } = require('node:sqlite');
+  const op = require(path.join(RAIZ, 'inventario', 'operaciones.js'));
   const db = new DatabaseSync(BASE);
   try {
     /* el inventario puede estar prendido y usando la base: se espera en vez de fallar */
     db.exec('PRAGMA busy_timeout = 5000');
-    const usuarios = db.prepare(`SELECT u.id, u.usuario, u.nombre, u.rol, u.activo, t.nombre AS tienda
-                                 FROM usuarios u LEFT JOIN tiendas t ON t.id = u.tienda_id
-                                 ORDER BY u.rol, u.usuario`).all();
-    if (!usuarios.length){ console.log('\n  El inventario todavía no tiene usuarios: se crea el primero al abrirlo en esta PC.'); return; }
-
-    console.log('\n  INVENTARIO  (loscaseritos.com/inventario)');
-    console.log('  Estos son los usuarios. Lo que se escribe para entrar es la primera columna:\n');
-    usuarios.forEach((u, i) => {
-      console.log('    ' + (i + 1) + '. ' + u.usuario.padEnd(20) + (u.rol === 'dueno' ? 'Dueño' : 'Vendedor de ' + u.tienda).padEnd(26) +
-                  u.nombre + (u.activo ? '' : '   (dado de baja)'));
-    });
-    const n = Number(await preguntar('\n  ¿A cuál le cambiamos la clave? (número, o Enter para ninguno): '));
-    const u = usuarios[n - 1];
-    if (!u){ console.log('  No se cambió nada.'); return; }
-
-    const clave = await pedirClaveNueva(8);
-    if (!clave) return;
-    /* version_sesion + 1 corta las sesiones abiertas de ESE usuario: si la
-       clave se cambia porque alguien más la sabía, que ese alguien quede afuera */
-    db.prepare('UPDATE usuarios SET clave_hash = ?, version_sesion = version_sesion + 1 WHERE id = ?')
-      .run(seg.hashClave(clave), u.id);
-    console.log('\n  ✔ Clave de "' + u.usuario + '" cambiada. Vale desde ya, sin reiniciar.');
-    console.log('     Si tenía el inventario abierto en algún lado, va a tener que entrar de nuevo.');
+    await cambiarUnUsuario('INVENTARIO DE ESTA PC  (la copia local, NO la de internet)',
+                           op.listarUsuarios(db), async d => op.cambiarAcceso(db, d));
   } finally {
     db.close();
   }
+}
+
+/* ─────────────────────────── 3. el inventario en la nube ─────────────────────────── */
+
+async function claveNube(){
+  const CF = path.join(RAIZ, 'cloudflare');
+  let secreto = process.env.CARGA_SECRETO || '';
+  if (!secreto){
+    try { secreto = fs.readFileSync(path.join(CF, '.carga-secreto'), 'utf8').trim(); }
+    catch (e) { console.log('\n  ✗ Falta cloudflare/.carga-secreto: esta opción solo anda en la PC que publica la tienda.'); return; }
+  }
+  /* Sin preguntar la dirección: la pregunta venía justo antes del usuario y
+     se contestaba con el usuario (pasó el 05/12/2026). --nube es para las pruebas. */
+  const url = (arg('--nube') || 'https://loscaseritos.com').replace(/\/+$/, '');
+  if (!/^https?:\/\/[^/]+$/.test(url)){ console.log('  ✗ Esa dirección no sirve.'); return; }
+  console.log('\n  Conectando con ' + url + ' ...');
+
+  const pedir = async (metodo, cuerpo) => {
+    let r;
+    try {
+      r = await fetch(url + '/__acceso', {
+        method: metodo,
+        headers: Object.assign({ Authorization: 'Bearer ' + secreto }, cuerpo ? { 'Content-Type': 'application/json' } : {}),
+        body: cuerpo ? JSON.stringify(cuerpo) : undefined
+      });
+    } catch (e) { throw new Error('No se pudo llegar a ' + url + '. ¿Hay internet?'); }
+    if (r.status === 404) throw new Error('La nube no reconoce esta PC. ¿Ya se corrió PUBLICAR.bat con esta versión?');
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || ('la nube contestó ' + r.status));
+    return d;
+  };
+
+  const { usuarios } = await pedir('GET');
+  await cambiarUnUsuario('INVENTARIO EN INTERNET  (' + url + '/inventario)', usuarios, d => pedir('POST', d));
 }
 
 /* ─────────────────────────── menú ─────────────────────────── */
@@ -184,12 +260,17 @@ async function claveInventario(){
   console.log('    LOS CASERITOS — cambiar una clave');
   console.log('  ════════════════════════════════════════════════');
   console.log('');
-  console.log('    1. El panel de la web   (productos, fotos, precios)');
-  console.log('    2. El inventario        (dueño y vendedoras)');
+  console.log('    1. El panel de la web              (productos, fotos, precios)');
+  console.log('    2. El inventario de ESTA PC        (la copia local)');
+  console.log('    3. El inventario en INTERNET       (loscaseritos.com/inventario)');
   console.log('');
-  const cual = await preguntar('  ¿Cuál? (1 o 2, Enter para salir): ');
+  console.log('    El de verdad es el 3. Ahí se arregla también la clave o el usuario');
+  console.log('    del DUEÑO, que desde la web nadie más puede cambiar.');
+  console.log('');
+  const cual = await preguntar('  ¿Cuál? (1, 2 o 3, Enter para salir): ');
   if (cual === '1') await clavePanel();
   else if (cual === '2') await claveInventario();
+  else if (cual === '3') await claveNube();
   else console.log('  No se cambió nada.');
   console.log('');
 })().catch(e => { console.error('\n  ✗ Falló: ' + e.message + '\n'); process.exitCode = 1; });

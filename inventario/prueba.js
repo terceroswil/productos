@@ -11,7 +11,7 @@
    ══════════════════════════════════════════════════════════════════════ */
 
 const assert = require('assert/strict');
-const { spawn } = require('child_process');
+const { spawn, execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -725,6 +725,18 @@ async function main(){
     r = await dueno.get('/api/yo');
     assert.equal(r.estado, 200, 'al cambiarse la clave, el dueño sigue adentro');
     ok('el dueño se cambia la clave sin quedar afuera');
+
+    /* CAMBIAR-CLAVES.bat, opción 2, contestando como en el teclado */
+    const salidaClave = execFileSync(process.execPath, [path.join(__dirname, '..', 'herramientas', 'cambiar-clave.cjs'),
+                                                        '--db', path.join(DATOS, 'inventario.db')], {
+      input: ['2', '1', 'DonJulio', 'Olvido-Total-33', 'Olvido-Total-33', 's', ''].join('\n'), encoding: 'utf8' });
+    assert.ok(salidaClave.includes('✔ Listo') && salidaClave.includes('"donjulio"'), salidaClave);
+    assert.equal((await dueno.get('/api/yo')).estado, 401, 'la sesión abierta se corta');
+    assert.equal((await extrano.post('/api/login', { usuario: 'julio', clave: 'Nueva-Clave-99' })).estado, 401);
+    r = await dueno.post('/api/login', { usuario: 'donjulio', clave: 'Olvido-Total-33' });
+    assert.equal(r.estado, 200, JSON.stringify(r.datos));
+    assert.equal((await dueno.get('/api/yo')).datos.usuario.rol, 'dueno');
+    ok('CAMBIAR-CLAVES: el dueño que olvidó todo recupera la entrada con usuario y clave nuevos');
 
     /* ── defensas del servidor ── */
     r = await fetch(BASE + '/api/ventas', { method: 'POST', headers: { Cookie: dueno.cookie(), 'Content-Type': 'text/plain' },

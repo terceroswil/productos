@@ -160,9 +160,18 @@ Hacelo en un horario tranquilo: son unos 15 minutos.
   respaldos de `BAJAR-RESPALDO.bat`.
 - **Las fotos borradas desde el panel quedan 30 días** en una papelera (no se
   muestran) y después se borran solas.
-- `CAMBIAR-CLAVES.bat` cambia las claves **de la PC**. Para la nube, la
-  clave de una vendedora se cambia desde el inventario (como dueño). La del
-  panel: se cambia en la PC con `CAMBIAR-CLAVES.bat` y después `SUBIR-CLAVES.bat`.
+- **Claves**:
+  - Vendedoras y encargada: las cambia el dueño desde el inventario (Usuarios).
+  - **El dueño que olvidó su clave o su usuario** (nadie más se la puede
+    cambiar desde la web): `CAMBIAR-CLAVES.bat`, **opción 3**. Cambia usuario,
+    clave o los dos de cualquier persona del inventario EN LA NUBE, vale en el
+    momento y corta sus sesiones. Va por la ruta `/__acceso` con
+    `.carga-secreto` (la misma de BAJAR-RESPALDO), así que solo anda en esta
+    PC; manda el resumen de la clave, nunca la clave. Es también la única
+    forma de cambiar un **nombre de usuario** (la web no lo deja).
+  - La del panel: en la PC con `CAMBIAR-CLAVES.bat` (opción 1) y después
+    `SUBIR-CLAVES.bat`.
+  - La opción 2 cambia la base de la PC, que ya no es la de verdad.
 
 ---
 

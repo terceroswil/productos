@@ -126,7 +126,7 @@ Cada dato tiene **un solo dueño** (decidido el 12/10/2026):
 - [`inventario/db.js`](db.js): Conexión SQLite nativa (`node:sqlite`), modo WAL, índices y triggers de inmutabilidad.
 - [`inventario/operaciones.js`](operaciones.js): Lógica de negocio (ventas, entradas, ajustes, catálogo, login, sesiones, reportes).
 - [`inventario/servidor.js`](servidor.js): Servidor HTTP en puerto `3003`, cabeceras CSP, limitador de intentos y sesiones protegidas.
-- [`inventario/prueba.js`](prueba.js): Suite de pruebas automatizadas con base y "tienda web" temporales (62 comprobaciones de punta a punta). La migración de la tabla de usuarios se prueba aparte en la nube local: `node cloudflare/herramientas/prueba-migracion.cjs`. Correr `node inventario/prueba.js` después de cualquier cambio.
+- [`inventario/prueba.js`](prueba.js): Suite de pruebas automatizadas con base y "tienda web" temporales (63 comprobaciones de punta a punta). La migración de la tabla de usuarios se prueba aparte en la nube local: `node cloudflare/herramientas/prueba-migracion.cjs`. Correr `node inventario/prueba.js` después de cualquier cambio.
 - [`inventario/publico/index.html`](publico/index.html): Interfaz adaptable para computadora, tablet o celular.
 - [`inventario/publico/estilos.css`](publico/estilos.css): Estilos oscuros acordes al diseño de Los Caseritos.
 - [`inventario/publico/app.js`](publico/app.js): Lógica de la interfaz (búsqueda instantánea, lector de código de barras, cobro, cambio, etc.).

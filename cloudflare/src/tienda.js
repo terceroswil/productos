@@ -562,6 +562,7 @@ export class Tienda extends DurableObject {
     if (ruta.startsWith('/api/')) return this.apiTienda(req, url, ruta, ip);
     if (ruta === '/__carga' && req.method === 'POST') return this.carga(req);
     if (ruta === '/__respaldo' && req.method === 'GET') return this.respaldo(req);
+    if (ruta === '/__acceso') return this.acceso(req);
     return new Response('No existe', { status: 404 });
   }
 
@@ -914,6 +915,28 @@ export class Tienda extends DurableObject {
     catch (e) { sincronizado = { error: e.message }; }
     console.log('datos cargados desde la PC:', JSON.stringify(cuenta));
     return json(200, { ok: true, cargado: cuenta, inventarioConLaWeb: sincronizado });
+  }
+
+  /* Cambiar el usuario o la clave de cualquiera, sobre todo del dueño cuando
+     se olvidó la suya (nadie más se la puede cambiar desde la pantalla).
+     La usa herramientas/cambiar-clave.cjs, opción 3. Llega el RESUMEN de la
+     clave, nunca la clave. GET lista los usuarios; POST cambia uno. */
+  async acceso(req){
+    if (!this.autorizado(req)) return new Response('No existe', { status: 404 });
+    try {
+      if (req.method === 'GET') return json(200, { usuarios: op.listarUsuarios(this.db) });
+      if (req.method !== 'POST') return new Response('No existe', { status: 404 });
+      const r = op.cambiarAcceso(this.db, JSON.parse(await leerCuerpo(req, 8 * 1024)));
+      console.log('acceso cambiado desde la PC: usuario #' + r.id + (r.antes !== r.usuario ? ' (nombre de usuario nuevo)' : '') +
+                  (r.claveCambiada ? ' (clave nueva)' : ''));
+      return json(200, Object.assign({ ok: true }, r));
+    } catch (e) {
+      if (e instanceof op.ErrorUso) return json(e.codigo || 400, { error: e.message });
+      if (e.codigo) return json(e.codigo, { error: e.message });
+      if (e instanceof SyntaxError) return json(400, { error: 'El pedido no es JSON' });
+      console.error('acceso:', e);
+      return json(500, { error: 'Algo falló en el servidor' });
+    }
   }
 
   respaldo(req){

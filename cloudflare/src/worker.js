@@ -137,7 +137,7 @@ async function atender(req, env, ctx, url, ruta){
   }
 
   /* ---- API de la tienda, y la carga de datos desde la PC ---- */
-  if (ruta.startsWith('/api/') || ruta === '/__carga' || ruta === '/__respaldo') return alDurable(req, env);
+  if (ruta.startsWith('/api/') || ruta === '/__carga' || ruta === '/__respaldo' || ruta === '/__acceso') return alDurable(req, env);
 
   let rel = ruta === '/' ? '/tienda-publicada.html' : ruta;
   if (ATAJOS[rel]) rel = ATAJOS[rel];

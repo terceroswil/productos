@@ -540,7 +540,7 @@ Cambios de código → `cloudflare/PUBLICAR.bat`. Todo en **`cloudflare/LEEME.md
   perezoso: en Cloudflare no se puede generar azar al cargar un módulo;
   `sincronizarCatalogo` acepta el catálogo ya leído) y `src/seguridad.js` (sin
   `setInterval` en Cloudflare).
-- Pruebas: `node inventario/prueba.js` (62) **y** `cloudflare/PROBAR.bat` (19, levanta
+- Pruebas: `node inventario/prueba.js` (63) **y** `cloudflare/PROBAR.bat` (20, levanta
   `wrangler dev` con datos de mentira). Correr las dos después de tocar
   `inventario/`, `src/seguridad.js` o `cloudflare/src/`.
 - La verificación de clave (scrypt N=16384) corre en el **Durable Object**: medido en
@@ -680,6 +680,13 @@ suelto en el 3999).
 - **Claves olvidadas**: `CAMBIAR-CLAVES.bat` (`herramientas/cambiar-clave.cjs`)
   pone una nueva para el panel (`.env`, pide reiniciar) o para un usuario del
   inventario (vale en el momento). Las claves no se pueden recuperar.
+  ⚠️ **Opción 3 = el inventario EN LA NUBE** (05/12/2026): usuario, clave o
+  los dos, de cualquiera, dueño incluido. Era el agujero: si el dueño se
+  olvidaba su clave nadie se la podía cambiar desde la web, y la opción 2
+  solo toca la base de la PC. Va por `/__acceso` (Durable Object) con
+  `.carga-secreto`, manda el RESUMEN de la clave (`op.cambiarAcceso()` exige
+  formato `s1.`), y corta las sesiones. NO resolverlo "volviendo a la
+  pantalla de crear dueño": en internet se la quedaría el primero que llegue.
 - La cuenta del dueño solo se puede crear desde esta PC por `localhost`
   (`esLocal()` mira las cabeceras de Cloudflare, no solo la IP).
 - De paso: `decodeURIComponent` reventaba con un `%` mal armado, sin nadie
@@ -733,7 +740,7 @@ del panel y cargar los suyos.
   platos, Sartén, Juego de ollas y Zimba.
 - **Botón Eliminar** en Productos del inventario (`eliminarProducto()`): sin historial borra, con historial da de baja. No existe para los 🌐. **El 14/10/2026 se dejó todo en limpio**, a pedido: catálogo e inventario con un solo producto (la Hidrolavadora, web #15 / inventario #16) y sin ventas, movimientos ni cierres de prueba. Respaldo de antes: `data/inventario/respaldos/antes-de-limpiar-*.db` y `data/respaldos/productos-antes-de-limpiar-*.json`; las 25 fotos sin uso están en `data/respaldos/borrada-*`. Para borrar el historial hubo que sacar los disparadores un momento dentro de la transacción y volver a ponerlos tal cual.
 - **Botón Eliminar en Usuarios** (`eliminarUsuario()`): mismo criterio. Sin historial borra; con historial da de baja y corta sesiones. No aparece en la fila propia.
-- Pruebas: `node inventario/prueba.js` (62).
+- Pruebas: `node inventario/prueba.js` (63).
 
 ## Revisión del 13/10/2026: lo que se encontró y se arregló
 - ⚠️ **Una cookie mal armada apagaba todo el programa.** `leerCookies()` hace
